@@ -7,6 +7,7 @@
 use CCE;
 use Base::User qw(usermod);
 use MyShell;
+use Jailkit;
 use Base::HomeDir qw(homedir_get_user_dir);
 use Unix::PasswdFile;
 
@@ -313,6 +314,16 @@ else {
         # Re-apply to ensure NSS/user state consistent with changeUser struct
         my ($success2, $bad_users2, $err2, $errmsg2) = usermod($changeUser);
         &debug_msg("Result from final usermod: $success2 - $err2 - $errmsg2\n");
+
+        # Keep host policy + in-jail jk_lsh.ini consistent after user jail changes
+        Jailkit::reconcile(
+            cce             => $cce,
+            policy_only     => 1,
+            full            => 0,
+            include_orphans => 1,
+            quiet           => 1,
+            site            => $user->{site},
+        );
     }
 }
 

@@ -1,8 +1,9 @@
-#!/usr/bin/perl -I/usr/sausalito/perl
+#!/usr/bin/perl -I/usr/sausalito/perl -I/usr/sausalito/handlers/base/shell
 
 use AM::Util;
 use Sauce::Service;
 use CCE;
+use Jailkit;
 
 my $cce = new CCE;
 $cce->connectuds();
@@ -47,6 +48,16 @@ chomp($jailkit_daemon_status);
 # printed as well so the row is not left with an empty message, as am_OpenDKIM does.
 my $jk_cfg = "/etc/jailkit/jk_socketd.ini";
 if (!-s $jk_cfg) {
+    # Still flag policy drift if jails/users exist without a usable jk_lsh policy.
+    if (-r '/usr/sausalito/handlers/base/shell/Jailkit.pm') {
+        my $st = eval { Jailkit::status($cce) };
+        if ($st && $st->{drift}) {
+            print $ENV{redMsg} if $ENV{redMsg};
+            print "Jailkit policy drift (jk_lsh.ini host/jail mismatch or missing groups).\n";
+            $cce->bye('SUCCESS');
+            exit $am_states{AM_STATE_RED};
+        }
+    }
     print $ENV{greenMsg};
     $cce->bye('SUCCESS');
     exit $am_states{AM_STATE_NOINFO};
@@ -78,52 +89,30 @@ if ($jailkit_daemon_status eq "0") {
         $cce->bye('SUCCESS'); 
         exit $am_states{AM_STATE_RED};
     }
-    else {
-        print $ENV{greenMsg};
+}
+
+# Daemon up (or recovered): check jk_lsh desired-state drift.
+if (-r '/usr/sausalito/handlers/base/shell/Jailkit.pm') {
+    my $st = eval { Jailkit::status($cce) };
+    if ($@) {
+        # Module load/runtime issue - do not false-red the whole AM row on eval noise
+        # if daemon is fine; still prefer greenMsg for socketd.
+    }
+    elsif ($st && $st->{drift}) {
+        print $ENV{redMsg} if $ENV{redMsg};
+        print "Jailkit policy drift: ";
+        print join('; ', @{ $st->{messages} || [] }) . "\n";
         $cce->bye('SUCCESS');
-        exit $am_states{AM_STATE_GREEN};
+        exit $am_states{AM_STATE_RED};
     }
 }
-else {
-    print $ENV{greenMsg};
-    $cce->bye('SUCCESS');
-    exit $am_states{AM_STATE_GREEN};
-}
 
+print $ENV{greenMsg};
 $cce->bye('SUCCESS');
-exit $am_states{AM_STATE_NOINFO};
+exit $am_states{AM_STATE_GREEN};
 
 # 
-# Copyright (c) 2019-2022 Michael Stauber, SOLARSPEED.NET
-# Copyright (c) 2019-2022 Team BlueOnyx, BLUEONYX.IT
+# Copyright (c) 2019-2026 Michael Stauber, SOLARSPEED.NET
+# Copyright (c) 2019-2026 Team BlueOnyx, BLUEONYX.IT
 # All Rights Reserved.
-# 
-# 1. Redistributions of source code must retain the above copyright 
-#     notice, this list of conditions and the following disclaimer.
-# 
-# 2. Redistributions in binary form must reproduce the above copyright 
-#     notice, this list of conditions and the following disclaimer in 
-#     the documentation and/or other materials provided with the 
-#     distribution.
-# 
-# 3. Neither the name of the copyright holder nor the names of its 
-#     contributors may be used to endorse or promote products derived 
-#     from this software without specific prior written permission.
-# 
-# THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS 
-# "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT 
-# LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS 
-# FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE 
-# COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, 
-# INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, 
-# BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; 
-# LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER 
-# CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT 
-# LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN 
-# ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE 
-# POSSIBILITY OF SUCH DAMAGE.
-# 
-# You acknowledge that this software is not designed or intended for 
-# use in the design, construction, operation or maintenance of any 
-# nuclear facility.
 # 

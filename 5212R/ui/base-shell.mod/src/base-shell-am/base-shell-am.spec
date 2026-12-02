@@ -1,7 +1,7 @@
 Summary: Active Monitor support for base-shell-am
 Name: base-shell-am
 Version: 1.0.0
-Release: 4%{?dist}
+Release: 5%{?dist}
 Vendor: %{vendor}
 License: Sun modified BSD
 Group: System Environment/BlueOnyx
@@ -25,6 +25,10 @@ This package contains binaries and scripts used by the Active Monitor
 subsystem for base-shell-am.  
 
 %changelog
+
+* Tue Dec 02 2026 Michael Stauber <mstauber@solarspeed.net> 1.0.0-5
+- am_jailkit.pl: RED on jk_lsh.ini host/jail policy drift (Jailkit::status),
+  not only on jk_socketd down.
 
 * Tue Oct 20 2026 Greg Kuhnert <gkuhnert@compassnetworks.com.au> 1.0.0-4
 - Modified am_jailkit.pl: an empty /etc/jailkit/jk_socketd.ini now means

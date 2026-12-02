@@ -1,3 +1,4 @@
 #!/bin/sh
-exec /usr/sausalito/sbin/jailkit_integrity.pl --if-due --quiet
-
+# Daily: always reconcile host jk_lsh.ini + jail mirrors (cheap).
+# Weekly-ish full binary repair is gated inside --full --if-due.
+exec /usr/sausalito/sbin/jailkit_integrity.pl --policy-only --quiet

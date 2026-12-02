@@ -82,6 +82,10 @@ if [ -d /usr/sausalito/yumcce ];then
 fi
 # Make systemd read the jailkit.service drop-in shipped by this package:
 systemctl daemon-reload >/dev/null 2>&1 || :
+# Reconcile jk_lsh.ini desired state after upgrade (cheap; no full LDD).
+if [ -x /usr/sausalito/sbin/jailkit_integrity.pl ]; then
+        /usr/sausalito/sbin/jailkit_integrity.pl --policy-only --quiet >/dev/null 2>&1 || :
+fi
 
 
 <end glue>
@@ -130,6 +134,21 @@ fi
 <end %POST-UNINSTALL>
 
 <begin $CHANGELOG>
+
+* Tue Dec 02 2026 Michael Stauber <mstauber@solarspeed.net> 1.4-21
+- Jailkit.pm also rebuilds jk_socketd.ini from live jail dev/log only
+  (drops ghost site paths) and restarts jailkit (systemd or SysV).
+- 5210R: ship zz-blueonyx-empty-config drop-in for generated jailkit unit.
+
+
+* Tue Dec 02 2026 Michael Stauber <mstauber@solarspeed.net> 1.4-20
+- Jailkit desired-state: Jailkit.pm owns host jk_lsh.ini managed block
+  and projects it into every siteAdmin + user jail (orphans on disk and
+  jk_chrootsh users included).
+- vsite_shell.pl / user_shell.pl call Jailkit::reconcile(policy_only).
+- jailkit_integrity.pl: --policy-only (default daily), --full, --status;
+  constructor and cron use policy-only so SFTP policy cannot stay stale.
+- %post runs policy reconcile after glue upgrade.
 
 * Sat Nov 28 2026 Michael Stauber <mstauber@solarspeed.net> 1.4-19
 - Mirror host /etc/jailkit/jk_lsh.ini into every active Vsite jail

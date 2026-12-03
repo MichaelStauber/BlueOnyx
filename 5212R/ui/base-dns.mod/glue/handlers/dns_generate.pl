@@ -184,7 +184,7 @@ sub collate_domains_and_networks ()
     if (!$ok) { print STDERR "Very Odd: Could not get object $oid\n"; next; }
 
     $_ = $obj->{type};
-    if (m/^(A|AAAA|CNAME|MX|TXT|NS|SN|SRV)$/ && $obj->{domainname}) {
+    if (m/^(A|AAAA|CNAME|MX|TXT|NS|SN|SRV|CAA)$/ && $obj->{domainname}) {
 
       $DEBUG && warn "Found record $oid $_ with domain: $obj->{domainname}\n";
 
@@ -1160,6 +1160,7 @@ sub generate_dns_record
   if ($obj->{type} eq 'MX') { return $self->generate_record_MX($obj); }
   if ($obj->{type} eq 'TXT') { return $self->generate_record_TXT($obj); }
   if ($obj->{type} eq 'SRV') { return $self->generate_record_SRV($obj); }
+  if ($obj->{type} eq 'CAA') { return $self->generate_record_CAA($obj); }
 
   if ($obj->{type} eq 'NS') { 
     if ($self->{name} =~ m/in-addr.arpa$/) {
@@ -1477,6 +1478,36 @@ sub generate_record_SRV
 
   return $owner . "\tin srv $prio $weight $port $target\n";
 }
+
+########################################
+# generate_record_CAA (RFC 8659)
+# flags (0-255), tag (issue|issuewild|iodef), value (quoted)
+########################################
+sub generate_record_CAA
+{
+  my $self = shift;
+  my $obj  = shift;
+
+  my $owner = formalize_hostname($obj->{hostname}, $obj->{domainname});
+
+  my $flags = $obj->{caa_flags};
+  my $tag   = $obj->{caa_tag};
+  my $val   = $obj->{caa_value};
+
+  $flags = 0 unless (defined($flags) && $flags =~ /^\d+$/ && $flags >= 0 && $flags <= 255);
+  $tag = 'issue' unless (defined($tag) && $tag =~ /^(issue|issuewild|iodef)$/i);
+  $tag = lc($tag);
+
+  $val = '' unless defined $val;
+  $val =~ s/[\r\n]+/ /g;  # never inject extra zone lines
+  $val =~ s/^\s+|\s+$//g;
+  # strip surrounding quotes if user pasted them; re-quote for zone
+  $val =~ s/^"(.*)"$/$1/s;
+  $val =~ s/\\/\\\\/g;
+  $val =~ s/"/\\"/g;
+  return $owner . "\tin caa $flags $tag \"$val\"\n";
+}
+
 
 ########################################
 # generate_zone_conf

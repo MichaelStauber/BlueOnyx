@@ -1,11 +1,19 @@
 <!-- $Id: dns.schema -->
 
 <typedef name="dns_record_type" type="re"
-  data="^(A|AAAA|PTR|CNAME|MX|TXT|NS|SN|SRV)$"/>
+  data="^(A|AAAA|PTR|CNAME|MX|TXT|NS|SN|SRV|CAA)$"/>
 
 <typedef name="srv_hostname" type="re"
   data="^_[A-Za-z0-9\\-]+\\._(tcp|udp|tls)$"
 />
+
+<typedef name="caa_tag" type="re"
+  data="^(issue|issuewild|iodef)$"/>
+
+<!-- CAA property value (RFC 8659 subset): no whitespace/double-quote, 1..512 chars.
+     Covers issue/issuewild domains+params, bare ";", mailto:/http(s): iodef. CCE-safe RE. -->
+<typedef name="caa_value" type="re"
+  data="^[^ \t\n\r\f\v\042]{1,512}$"/>
 
 <typedef name="dns_email" type="re" data="^[a-zA-Z0-9_-]+\@[a-zA-Z0-9\._-]+$"/>
 <typedef name="dns_zone_format" type="re" data="^(RFC2317|DION|OCN-JT|USER)$"/>
@@ -165,6 +173,7 @@ How the fields of DnsRecord are meant to be used:
  type MX: hostname,domainname,and/or ip -> mail_server_name (w/ mail_server_priority)
  type NS: hostname,domainname,and/or ip -> delegate_pri_dns, delegate_sec_dns
  type TXT: hostname,domainname -> scalar
+ type CAA: hostname,domainname -> caa_flags,caa_tag,caa_value
 -->
 <class name="DnsRecord" namespace="" version="1.0"
   createacl="ruleCapable(serverDNS) OR ruleCapable(siteDNS)" destroyacl="ruleCapable(serverDNS) OR ruleCapable(siteDNS)">
@@ -222,6 +231,15 @@ How the fields of DnsRecord are meant to be used:
   <property name="srv_port" type="int" default="0" optional="true"
     writeacl="ruleCapable(serverDNS) OR ruleCapable(siteDNS)"/>
   <property name="srv_target" type="fqdn" default="" optional="true"
+    writeacl="ruleCapable(serverDNS) OR ruleCapable(siteDNS)"/>
+
+
+  <!-- for CAA only (RFC 8659) -->
+  <property name="caa_flags" type="uint" default="0" optional="true"
+    writeacl="ruleCapable(serverDNS) OR ruleCapable(siteDNS)"/>
+  <property name="caa_tag" type="caa_tag" default="issue" optional="true"
+    writeacl="ruleCapable(serverDNS) OR ruleCapable(siteDNS)"/>
+  <property name="caa_value" type="caa_value" default="" optional="true"
     writeacl="ruleCapable(serverDNS) OR ruleCapable(siteDNS)"/>
 
 </class>

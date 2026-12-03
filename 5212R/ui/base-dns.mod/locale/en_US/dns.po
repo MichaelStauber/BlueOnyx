@@ -1344,3 +1344,66 @@ msgstr "The data entered into the 'Priority' and 'Weight' fields was invalid. On
 msgid "srv_port_range"
 msgstr "The data entered into the 'Port' field was invalid. Only integers from 1-65535 are valid data."
 
+msgid "caa_record"
+msgstr "CAA Record"
+
+msgid "caa_dir"
+msgstr "CAA"
+
+msgid "create_dns_recCAA"
+msgstr "[[base-dns.title]] Add New [[base-dns.caa_record]]"
+
+msgid "modify_dns_recCAA"
+msgstr "[[base-dns.title]] Modify [[base-dns.caa_record]]"
+
+msgid "caa_record_explain"
+msgstr "A CAA record authorizes which Certificate Authorities may issue certificates for the domain (RFC 8659). Example value for Let's Encrypt: letsencrypt.org"
+
+msgid "caa_host_name"
+msgstr "Host Name"
+
+msgid "caa_host_name_help"
+msgstr "Optional host label. Leave empty for the zone apex (the domain itself)."
+
+msgid "caa_domain_name"
+msgstr "Domain Name"
+
+msgid "caa_domain_name_help"
+msgstr "Domain this CAA record belongs to."
+
+msgid "caa_flags"
+msgstr "Flags"
+
+msgid "caa_flags_help"
+msgstr "CAA flags (0-255). Use 0 unless you need the Issuer Critical flag (128)."
+
+msgid "caa_tag"
+msgstr "Tag"
+
+msgid "caa_tag_help"
+msgstr "issue = allow this CA for non-wildcard certs; issuewild = wildcards; iodef = report URI (mailto: or https:)."
+
+msgid "caa_tag_issue"
+msgstr "issue (non-wildcard certificates)"
+
+msgid "caa_tag_issuewild"
+msgstr "issuewild (wildcard certificates)"
+
+msgid "caa_tag_iodef"
+msgstr "iodef (reporting address)"
+
+msgid "caa_value"
+msgstr "Value"
+
+msgid "caa_value_help"
+msgstr "For issue/issuewild: CA domain such as letsencrypt.org (no quotes). For iodef: mailto:admin@example.com or an https URL."
+
+msgid "caa_value_invalid"
+msgstr "CAA value is invalid. For issue/issuewild use a CA domain such as letsencrypt.org (optional ;param=value), or a single semicolon to deny all CAs. For iodef use mailto:admin@example.com or an http(s) URL. Quotes and control characters are not allowed."
+
+msgid "caa_tag_invalid"
+msgstr "CAA tag must be issue, issuewild, or iodef."
+
+msgid "caa_flags_invalid"
+msgstr "CAA flags must be an integer from 0 to 255."
+

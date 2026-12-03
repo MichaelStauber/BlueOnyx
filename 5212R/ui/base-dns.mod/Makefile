@@ -7,7 +7,7 @@ VENDORNAME='Project BlueOnyx'
 SERVICE=dns
 
 VERSION=2.3.3
-RELEASE=5
+RELEASE=6
 
 # add a buildarch if desired
 BUILDARCH=noarch

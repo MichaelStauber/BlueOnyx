@@ -121,6 +121,11 @@ fi
 
 <begin $CHANGELOG>
 
+* Thu Dec 03 2026 Michael Stauber <mstauber@solarspeed.net> 2.3.3-6
+- DNS GUI: add CAA record type (RFC 8659) - schema typedefs (caa_tag,
+  caa_value), zone generator, server and Vsite add/list UI, en_US locale.
+- caa_value CCE-safe validation (no whitespace/quotes, 1-512 chars).
+
 * Thu Nov 05 2026 Greg Kuhnert <gkuhnert@compassnetworks.com.au> 2.3.3-5
 - Modified src/base-dns-am/am_dns.sh to stop probing and restarting BIND when
   there is no /etc/named.conf. Enabling DNS is what generates that file, so on a

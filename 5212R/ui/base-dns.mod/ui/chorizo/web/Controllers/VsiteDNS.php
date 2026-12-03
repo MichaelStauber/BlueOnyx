@@ -808,7 +808,8 @@ class VsiteDNS extends BaseController {
                     "mx_record" => "$addmod&TYPE=MX" . $auth_link,
                     "cname_record" => "$addmod&TYPE=CNAME" . $auth_link,
                     "txt_record" => "$addmod&TYPE=TXT" . $auth_link,
-                    "srv_record" => "$addmod&TYPE=SRV" . $auth_link
+                    "srv_record" => "$addmod&TYPE=SRV" . $auth_link,
+                    "caa_record" => "$addmod&TYPE=CAA" . $auth_link
                 );
 
         if ((isset($domauth)) && (isset($netauth))) {
@@ -907,6 +908,7 @@ class VsiteDNS extends BaseController {
                         if ($rec['hostname'] != '') {
                             $source = $rec['hostname'] . ' . ';
                         }
+
                         $source .= $rec['domainname'];
 
                         $direction = $i18n->get('srv_dir');
@@ -918,6 +920,20 @@ class VsiteDNS extends BaseController {
                                       $rec['srv_target'];
 
                         $label = $rec['hostname'] . '.' . $rec['domainname'];
+                    }
+                    elseif ($rec['type'] == 'CAA') {
+                        if ($rec['hostname']) {
+                            $source = $rec['hostname'] . ' . ';
+                        }
+                        $source .= $rec['domainname'];
+                        $direction = $i18n->get('caa_dir');
+                        $flags = $rec['caa_flags'] ?? '0';
+                        $tag = $rec['caa_tag'] ?? '';
+                        $val = $rec['caa_value'] ?? '';
+                        $val = preg_replace('/[\r\n]+/', ' ', (string)$val);
+                        $val = str_replace(array('\\', '"'), array('\\\\', '\\"'), (string)$val);
+                        $resolution = trim($flags . ' ' . $tag . ' "' . $val . '"');
+                        $label = ($rec['hostname'] ? $rec['hostname'] . '.' : '') . $rec['domainname'];
                     }
                     elseif ($rec['type'] == 'SN') {
                         if($rec['ipaddr']) { 

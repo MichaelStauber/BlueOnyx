@@ -370,6 +370,9 @@ class Vsite_dns_add extends BaseController {
             $mail_server_priority = $DnsRecord['mail_server_priority'];
             $hostname = $DnsRecord['hostname'];
             $srv_target   = $DnsRecord['srv_target']   ?? '';
+            $caa_flags    = $DnsRecord['caa_flags']    ?? '0';
+            $caa_tag      = $DnsRecord['caa_tag']      ?? 'issue';
+            $caa_value    = $DnsRecord['caa_value']    ?? '';
             $srv_port     = $DnsRecord['srv_port']     ?? '';
             $srv_priority = $DnsRecord['srv_priority'] ?? '';
             $srv_weight   = $DnsRecord['srv_weight']   ?? '';
@@ -388,6 +391,9 @@ class Vsite_dns_add extends BaseController {
             $mail_server_priority = '';
             $hostname = '';
             $srv_target   = '';
+            $caa_flags    = '0';
+            $caa_tag      = 'issue';
+            $caa_value    = '';
             $srv_port     = '443';
             $srv_priority = '0';
             $srv_weight   = '0';
@@ -875,6 +881,70 @@ class Vsite_dns_add extends BaseController {
                 $defaultPage
             );
         }
+
+        elseif ($TYPE == 'CAA') {
+            // CAA records (RFC 8659):
+            if ($domauth != "") {
+                $domainname = $domauth;
+            }
+
+            // hostname optional (empty = zone apex)
+            $caa_host = $factory->getDomainName('hostname', $hostname, 'rw');
+            $caa_host->setType("hostnamePlusWildcard");
+            $caa_host->setOptional(TRUE);
+            $block->addFormField(
+                $caa_host,
+                $factory->getLabel("caa_host_name"),
+                $defaultPage
+            );
+
+            if ($domauth != "") {
+                $caa_dom_access = "r";
+            }
+            else {
+                $caa_dom_access = "rw";
+            }
+            $caa_dom = $factory->getDomainName('domainname', $domainname, $caa_dom_access);
+            $caa_dom->setOptional(FALSE);
+            $block->addFormField(
+                $caa_dom,
+                $factory->getLabel("caa_domain_name"),
+                $defaultPage
+            );
+
+            // flags 0-255 (critical bit is 128; usual default 0)
+            if (!isset($caa_flags) || $caa_flags === '') {
+                $caa_flags = '0';
+            }
+            $caa_flags_f = $factory->getInteger('caa_flags', $caa_flags, '0', '255', 'rw');
+            $caa_flags_f->setOptional(FALSE);
+            $caa_flags_f->setWidth(5);
+            $caa_flags_f->showBounds(1);
+            $block->addFormField($caa_flags_f, $factory->getLabel("caa_flags"), $defaultPage);
+
+            // tag: issue | issuewild | iodef
+            if (!isset($caa_tag) || $caa_tag === '') {
+                $caa_tag = 'issue';
+            }
+            $caa_tag_choices = array('issue', 'issuewild', 'iodef');
+            $caa_tag_f = $factory->getMultiChoice('caa_tag', $caa_tag_choices);
+            $caa_tag_f->setSelected($caa_tag, true);
+            $block->addFormField($caa_tag_f, $factory->getLabel("caa_tag"), $defaultPage);
+
+            if (!isset($caa_value)) {
+                $caa_value = '';
+            }
+            $caa_val_f = $factory->getTextField('caa_value', $caa_value, 'rw');
+            $caa_val_f->setOptional(FALSE);
+            // Schema typedef caa_value (RFC 8659 issue/issuewild/iodef values)
+            $caa_val_f->setType("caa_value");
+            $block->addFormField(
+                $caa_val_f,
+                $factory->getLabel("caa_value"),
+                $defaultPage
+            );
+        }
+
         elseif ($TYPE == 'AAAA') {
             // A Record:
             if ($domauth != "") {

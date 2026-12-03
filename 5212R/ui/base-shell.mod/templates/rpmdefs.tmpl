@@ -135,6 +135,13 @@ fi
 
 <begin $CHANGELOG>
 
+* Wed Dec 03 2026 Michael Stauber <mstauber@solarspeed.net> 1.4-22
+- Jailkit.pm: [group siteN] must ship full executables=/paths= (jk_lsh does
+  not honor include=DEFAULT). Covers both GUI chroot modes:
+  (1) SFTP/SCP/RSYNC and (2) Shell+SFTP/SCP/RSYNC.
+- status: drift if a group section lacks executables=.
+- Add rsync to transfer allowlist.
+
 * Tue Dec 02 2026 Michael Stauber <mstauber@solarspeed.net> 1.4-21
 - Jailkit.pm also rebuilds jk_socketd.ini from live jail dev/log only
   (drops ghost site paths) and restarts jailkit (systemd or SysV).

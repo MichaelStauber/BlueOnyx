@@ -36,12 +36,15 @@ rm -f %{buildroot}/usr/sausalito/ui/web/base/phpsysinfo/.phpsysinfo/phpsysinfo.i
       2>/dev/null || true
 
 %post
-# Live config: base-phpsysinfo glue .org + constructor → .ini
-# Fallback only if nothing is present yet
+# Live config must be phpsysinfo.ini (app does not read .org / .new).
+# Prefer BX .org, else upstream .new. Do not require .org to be absent.
 WEB=/usr/sausalito/ui/web/base/phpsysinfo/.phpsysinfo
-if [ ! -f "$WEB/phpsysinfo.ini" ] && [ ! -f "$WEB/phpsysinfo.ini.org" ] \
-   && [ -f "$WEB/phpsysinfo.ini.new" ]; then
-    cp -a "$WEB/phpsysinfo.ini.new" "$WEB/phpsysinfo.ini" 2>/dev/null || true
+if [ ! -f "$WEB/phpsysinfo.ini" ]; then
+    if [ -f "$WEB/phpsysinfo.ini.org" ]; then
+        cp -a "$WEB/phpsysinfo.ini.org" "$WEB/phpsysinfo.ini" 2>/dev/null || true
+    elif [ -f "$WEB/phpsysinfo.ini.new" ]; then
+        cp -a "$WEB/phpsysinfo.ini.new" "$WEB/phpsysinfo.ini" 2>/dev/null || true
+    fi
 fi
 systemctl try-restart admserv.service >/dev/null 2>&1 || :
 
@@ -52,6 +55,10 @@ systemctl try-restart admserv.service >/dev/null 2>&1 || :
 %exclude /usr/sausalito/ui/web/base/phpsysinfo/.phpsysinfo/phpsysinfo.ini
 
 %changelog
+* Fri Dec 04 2026 Michael Stauber <mstauber@solarspeed.net> XXX_VERSION_XXX-XXX_RELEASE_XXX
+- %post: create phpsysinfo.ini from .org or .new whenever .ini is missing
+- (old guard skipped when only .org was present - Hardware Info broke)
+
 * Mon Nov 02 2026 Michael Stauber <mstauber@solarspeed.net> XXX_VERSION_XXX-XXX_RELEASE_XXX
 - Build from module src/: download latest phpSysInfo to /tmp
 - Cookie gate sysinfoAccess on index.php and js.php (GUI iframe)

@@ -1,13 +1,28 @@
 #!/usr/bin/perl
 #
 # $Id: installfixer.pl
-# 
-# Parses /etc/logrotate.conf to see what values logrotate is set to and
-# stores that value into CODB.
+#
+# Ensure phpsysinfo.ini exists for the GUI Hardware Info iframe.
+# Never mv away phpsysinfo.ini.org - that path is owned by base-phpsysinfo-ui;
+# a rename leaves rpm -V broken and races with phpsysinfo package upgrades
+# that drop a previously owned live .ini.
 #
 
-if ( -f "/usr/sausalito/ui/web/base/phpsysinfo/.phpsysinfo/phpsysinfo.ini.org") {
-     system("mv /usr/sausalito/ui/web/base/phpsysinfo/.phpsysinfo/phpsysinfo.ini.org /usr/sausalito/ui/web/base/phpsysinfo/.phpsysinfo/phpsysinfo.ini");
+use strict;
+use warnings;
+
+my $web = '/usr/sausalito/ui/web/base/phpsysinfo/.phpsysinfo';
+my $ini = "$web/phpsysinfo.ini";
+my $org = "$web/phpsysinfo.ini.org";
+my $new = "$web/phpsysinfo.ini.new";
+
+if (! -f $ini) {
+    if (-f $org) {
+        system('cp', '-a', $org, $ini);
+    }
+    elsif (-f $new) {
+        system('cp', '-a', $new, $ini);
+    }
 }
 
 # 

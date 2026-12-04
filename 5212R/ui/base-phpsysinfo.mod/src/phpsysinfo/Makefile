@@ -17,7 +17,7 @@ OUT_RPMS := $(TOP)/as_rpms
 OUT_SRPMS := $(TOP)/as_srpms
 
 TARBALL_CACHE ?= /tmp/phpsysinfo-src
-RELEASE ?= 2
+RELEASE ?= 3
 
 RESOLVE := $(TOP)/scripts/resolve-psi-version.sh
 SKEL := $(TOP)/skel

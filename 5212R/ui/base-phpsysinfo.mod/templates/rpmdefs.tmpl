@@ -73,7 +73,15 @@ information for [VENDOR]-[SERVICE].
 
 <end glue>
 <begin ui>
-# ui post-install
+# Ensure live phpsysinfo.ini (constructor may not re-run on upgrade)
+WEB=/usr/sausalito/ui/web/base/phpsysinfo/.phpsysinfo
+if [ ! -f "$WEB/phpsysinfo.ini" ]; then
+    if [ -f "$WEB/phpsysinfo.ini.org" ]; then
+        cp -a "$WEB/phpsysinfo.ini.org" "$WEB/phpsysinfo.ini" 2>/dev/null || true
+    elif [ -f "$WEB/phpsysinfo.ini.new" ]; then
+        cp -a "$WEB/phpsysinfo.ini.new" "$WEB/phpsysinfo.ini" 2>/dev/null || true
+    fi
+fi
 
 <end ui>
 <begin locale>
@@ -102,6 +110,10 @@ information for [VENDOR]-[SERVICE].
 <end %POST-UNINSTALL>
 
 <begin $CHANGELOG>
+
+* Fri Dec 04 2026 Michael Stauber <mstauber@solarspeed.net> 1.4.2-2
+- Hardware Info: always materialize phpsysinfo.ini (cp from .org or .new)
+- Stop mv of rpm-owned phpsysinfo.ini.org in constructor (broke upgrades)
 
 * Mon Nov 02 2026 Michael Stauber <mstauber@solarspeed.net> 1.4.2-1
 - Build phpsysinfo from module src/ (download latest to /tmp)

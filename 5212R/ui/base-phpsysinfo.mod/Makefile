@@ -7,7 +7,7 @@ VENDORNAME='Project BlueOnyx'
 SERVICE=phpsysinfo
 
 VERSION=1.4.2
-RELEASE=1
+RELEASE=2
 
 # add a buildarch if desired
 BUILDARCH=noarch

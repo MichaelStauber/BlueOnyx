@@ -7,7 +7,7 @@ VENDORNAME='Project BlueOnyx'
 SERVICE=ssh
 
 VERSION=2.2
-RELEASE=7
+RELEASE=8
 
 # add a buildarch if desired
 BUILDARCH=noarch

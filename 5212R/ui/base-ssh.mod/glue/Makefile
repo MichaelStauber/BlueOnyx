@@ -1,4 +1,4 @@
-#ifndef CCETOPDIR
+ifndef CCETOPDIR
 CCETOPDIR = /usr/sausalito
 endif
 

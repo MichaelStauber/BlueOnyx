@@ -134,6 +134,11 @@ fi
 
 <begin $CHANGELOG>
 
+* Fri Dec 04 2026 Michael Stauber <mstauber@solarspeed.net> 2.2-8
+- glue/Makefile: use ifndef (not #ifndef) so install of
+  00-blueonyx-crypto.conf runs during rpmbuild.
+
+
 * Fri Dec 04 2026 Michael Stauber <mstauber@solarspeed.net> 2.2-7
 - Ship /etc/ssh/sshd_config.d/00-blueonyx-crypto.conf (ISO+DNF): prefer
   hybrid PQ KEX on EL10 when available, modern ciphers, drop weak MACs

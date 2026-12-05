@@ -945,7 +945,8 @@ if [ -d /etc/postfix ]; then
     # Drop lone prime256v1 ECDH leftover from older distro defaults
     postconf -X tls_eecdh_strong_curve 2>/dev/null || :
     if postconf -d tls_eecdh_auto_curves >/dev/null 2>&1; then
-        postconf -e 'tls_eecdh_auto_curves = X25519:P-521:P-384:P-256' 2>/dev/null || :
+        # Postfix splits on whitespace/commas, NOT colons (colon list = one unknown group)
+        postconf -e 'tls_eecdh_auto_curves = X25519 P-521 P-384 P-256' 2>/dev/null || :
     fi
     if grep -qE '^[[:space:]]*submission[[:space:]]+inet' /etc/postfix/master.cf 2>/dev/null; then
         postconf -P 'submission/inet/smtpd_tls_protocols=!SSLv2,!SSLv3,!TLSv1,!TLSv1.1' >/dev/null 2>&1 || :

@@ -794,14 +794,17 @@ if [ -d /etc/postfix ]; then
         postconf -e 'smtpd_use_tls = yes'
         postconf -e 'smtpd_tls_security_level = may'
         postconf -e 'smtpd_tls_mandatory_ciphers = high'
-        postconf -e 'smtpd_tls_mandatory_protocols = !SSLv2, !SSLv3'
+        # TLS 1.2+ floor (mail split: opportunistic :25 still "may"; no SSLv2/3/TLS1.0/1.1)
+        postconf -e 'smtpd_tls_protocols = !SSLv2, !SSLv3, !TLSv1, !TLSv1.1'
+        postconf -e 'smtpd_tls_mandatory_protocols = !SSLv2, !SSLv3, !TLSv1, !TLSv1.1'
         postconf -e 'smtpd_tls_loglevel = 1'
         postconf -e 'smtpd_tls_received_header = yes'
         postconf -e 'smtp_use_tls = yes'
         postconf -e 'smtp_tls_CApath = /etc/pki/tls/certs'
         postconf -e 'smtp_tls_CAfile = /etc/pki/tls/certs/ca-bundle.crt'
         postconf -e 'smtp_tls_mandatory_ciphers = high'
-        postconf -e 'smtp_tls_mandatory_protocols = !SSLv2, !SSLv3'
+        postconf -e 'smtp_tls_protocols = !SSLv2, !SSLv3, !TLSv1, !TLSv1.1'
+        postconf -e 'smtp_tls_mandatory_protocols = !SSLv2, !SSLv3, !TLSv1, !TLSv1.1'
         postconf -e 'smtp_tls_note_starttls_offer = yes'
         postconf -e 'mailbox_command = /usr/bin/procmail -a "$EXTENSION"'
         postconf -e 'disable_vrfy_command = yes'
@@ -856,6 +859,9 @@ if [ -d /etc/postfix ]; then
                 postconf -P 'submission/inet/smtpd_tls_auth_only=no' >/dev/null 2>&1 || logger "WARNING: postconf -P submission/inet/smtpd_tls_auth_only failed"
                 postconf -P 'submission/inet/broken_sasl_auth_clients=yes' >/dev/null 2>&1 || logger "WARNING: postconf -P submission/inet/broken_sasl_auth_clients failed"
                 postconf -P 'submission/inet/smtpd_tls_security_level=may' >/dev/null 2>&1 || logger "WARNING: postconf -P submission/inet/smtpd_tls_security_level failed"
+                # Submission = user auth path: TLS 1.2+ floor (mail split §9.1)
+                postconf -P 'submission/inet/smtpd_tls_protocols=!SSLv2,!SSLv3,!TLSv1,!TLSv1.1' >/dev/null 2>&1 || :
+                postconf -P 'submission/inet/smtpd_tls_mandatory_protocols=!SSLv2,!SSLv3,!TLSv1,!TLSv1.1' >/dev/null 2>&1 || :
             else
                 logger "Postfix: submission disabled; skipping SASL overrides"
             fi
@@ -865,6 +871,9 @@ if [ -d /etc/postfix ]; then
                 postconf -P 'smtps/inet/smtpd_sasl_path=private/auth' >/dev/null 2>&1 || logger "WARNING: postconf -P smtps/inet/smtpd_sasl_path failed"
                 postconf -P 'smtps/inet/broken_sasl_auth_clients=yes' >/dev/null 2>&1 || logger "WARNING: postconf -P smtps/inet/broken_sasl_auth_clients failed"
                 postconf -P 'smtps/inet/smtpd_sasl_auth_enable=yes' >/dev/null 2>&1 || :
+                # SMTPS = implicit TLS auth path: TLS 1.2+ floor
+                postconf -P 'smtps/inet/smtpd_tls_protocols=!SSLv2,!SSLv3,!TLSv1,!TLSv1.1' >/dev/null 2>&1 || :
+                postconf -P 'smtps/inet/smtpd_tls_mandatory_protocols=!SSLv2,!SSLv3,!TLSv1,!TLSv1.1' >/dev/null 2>&1 || :
             else
                 logger "Postfix: smtps disabled; skipping SASL overrides"
             fi
@@ -923,6 +932,29 @@ if [ -d /etc/postfix ]; then
     postconf -X smtpd_tls_CApath
     postconf -X smtpd_tls_dcert_file
     postconf -X smtpd_tls_eccert_file
+
+    #
+    ### TLS protocol hygiene (always on every confgen run — not only initial reset)
+    ### Mail split: TLS 1.2+ offered globally; :25 stays security_level=may (delivery-first).
+    ### Submission/SMTPS get the same floor via -P when those services exist.
+    #
+    postconf -e 'smtpd_tls_protocols = !SSLv2, !SSLv3, !TLSv1, !TLSv1.1' 2>/dev/null || :
+    postconf -e 'smtpd_tls_mandatory_protocols = !SSLv2, !SSLv3, !TLSv1, !TLSv1.1' 2>/dev/null || :
+    postconf -e 'smtp_tls_protocols = !SSLv2, !SSLv3, !TLSv1, !TLSv1.1' 2>/dev/null || :
+    postconf -e 'smtp_tls_mandatory_protocols = !SSLv2, !SSLv3, !TLSv1, !TLSv1.1' 2>/dev/null || :
+    # Drop lone prime256v1 ECDH leftover from older distro defaults
+    postconf -X tls_eecdh_strong_curve 2>/dev/null || :
+    if postconf -d tls_eecdh_auto_curves >/dev/null 2>&1; then
+        postconf -e 'tls_eecdh_auto_curves = X25519:P-521:P-384:P-256' 2>/dev/null || :
+    fi
+    if grep -qE '^[[:space:]]*submission[[:space:]]+inet' /etc/postfix/master.cf 2>/dev/null; then
+        postconf -P 'submission/inet/smtpd_tls_protocols=!SSLv2,!SSLv3,!TLSv1,!TLSv1.1' >/dev/null 2>&1 || :
+        postconf -P 'submission/inet/smtpd_tls_mandatory_protocols=!SSLv2,!SSLv3,!TLSv1,!TLSv1.1' >/dev/null 2>&1 || :
+    fi
+    if grep -qE '^[[:space:]]*smtps[[:space:]]+inet' /etc/postfix/master.cf 2>/dev/null; then
+        postconf -P 'smtps/inet/smtpd_tls_protocols=!SSLv2,!SSLv3,!TLSv1,!TLSv1.1' >/dev/null 2>&1 || :
+        postconf -P 'smtps/inet/smtpd_tls_mandatory_protocols=!SSLv2,!SSLv3,!TLSv1,!TLSv1.1' >/dev/null 2>&1 || :
+    fi
 
     #
     ### Relay Restrictions:

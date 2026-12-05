@@ -169,6 +169,14 @@ fi
 <end %POST-UNINSTALL>
 
 <begin $CHANGELOG>
+* Fri Dec 04 2026 Michael Stauber <mstauber@solarspeed.net> 2.4.1-10
+- Include shared bx-httpd-tls-modern.conf (base-apache) for protocol,
+  ciphers and hybrid Groups instead of local copies in ssl.conf.
+
+* Fri Dec 04 2026 Michael Stauber <mstauber@solarspeed.net> 2.4.1-9
+- ssl.conf: SSLOpenSSLConfCmd Groups with X25519MLKEM768 hybrid
+  first (OpenSSL 3.5+), classical fallbacks after. Replaces Curves-only.
+
 * Thu Nov 06 2026 Michael Stauber <mstauber@solarspeed.net> 2.4.1-8
 - api_proxy.conf: unset client forward/IP headers; set X-Real-IP from REMOTE_ADDR.
 - incus_proxy.conf: strip X-Real-IP/Client-IP/Forwarded family before Incus.

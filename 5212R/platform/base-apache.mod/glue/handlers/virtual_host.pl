@@ -1136,11 +1136,8 @@ END
 Protocols h2 http/1.1
 SSLengine on
 SSLCompression off
-SSLProtocol -all +TLSv1.3 +TLSv1.2
-SSLHonorCipherOrder On
-SSLCipherSuite    TLSv1.3   TLS_CHACHA20_POLY1305_SHA256:TLS_AES_256_GCM_SHA384:TLS_AES_128_GCM_SHA256
-SSLCipherSuite    SSL       ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305:EECDH+AESGCM:EDH+AESGCM
-SSLOpenSSLConfCmd Curves    X25519:secp521r1:secp384r1:prime256v1
+# bx-httpd-tls-modern — shared SoT (base-apache-glue)
+Include /usr/share/blueonyx/crypto/bx-httpd-tls-modern.conf
 $HSTS_line
 $cafile
 SSLCertificateFile $vhost->{basedir}/wwwroot/certs/certificate
@@ -1179,7 +1176,9 @@ END
     # - Do not use weak or comprimised ciphers: OK (as best as possible)
     # - Use Strict Transport Security (HSTS): OK, but make it optional, as it can be a pain in the ass.
     # - Support Forward Secrecy (PFS) for as many browsers as possible: OK, but fail for Internet Explorer.
-    # - Use Curves X25519, secp521r1 or secp384r1 wherever possible or at least prime256v1.
+    # - Use Groups with hybrid PQ first (X25519MLKEM768) then classical curves
+    #   (X25519, secp521r1, secp384r1, prime256v1). OpenSSL 3.5+; "Curves" alone
+    #   was classical-only and blocked hybrid KEM negotiation.
     #
     # If ECDHE is not available for a browser, then we fall back to DH 4096 bit or at the worst to DH 4096,
     # which allow Forward Secrecy. It's the next best thing below ECDHE.

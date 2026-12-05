@@ -167,6 +167,12 @@ fi
 
 <begin $CHANGELOG>
 
+* Fri Dec 04 2026 Michael Stauber <mstauber@solarspeed.net> 1.6.2-7
+- Add nested src RPM blueonyx-kemtrail 0.3.0 (Nextron KEMtrail
+  x86_64 musl release binary) for TLS/SSH PQC readiness CLI scans.
+- base-ssl REQUIRES blueonyx-kemtrail on x86_64 product builds.
+- No Active Monitor integration.
+
 * Thu Aug 03 2026 Michael Stauber <mstauber@solarspeed.net> 1.6.2-6
 - Modified ui/chorizo/web/Controllers/LetsencryptCert.php to exclude
   wildcard webAliases (e.g. *.domain.com) from Let's Encrypt

@@ -99,11 +99,8 @@ if ((!-d '/var/www/html/error') || (!-f '/var/www/html/error/suspended.html') ||
     system("cp /etc/skel/vsite/en/web/error/*.html /var/www/html/error/")
 }
 
-$CipherLine = "        SSLProtocol -all +TLSv1.3 +TLSv1.2\n";
-$CipherLine .= "        SSLCipherSuite    TLSv1.3   TLS_CHACHA20_POLY1305_SHA256:TLS_AES_256_GCM_SHA384:TLS_AES_128_GCM_SHA256\n";
-$CipherLine .= "        SSLCipherSuite    SSL       ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305:EECDH+AESGCM:EDH+AESGCM\n";
-$CipherLine .= "        SSLOpenSSLConfCmd Curves X25519:secp521r1:secp384r1:prime256v1\n";
-$CipherLine .= "        SSLHonorCipherOrder On\n";
+# bx-httpd-tls-modern — shared SoT (base-apache-glue)
+$CipherLine = "        Include /usr/share/blueonyx/crypto/bx-httpd-tls-modern.conf\n";
 
 # GUI may run on different ports and the admin URLs may be nonstandard. We pull them from CODB and use them:
 $GUI_PORT = $System->{'GUI_PORT'};
@@ -426,11 +423,8 @@ CONFIG
         $vsite_Basedir = $vsite->{'basedir'};
         $vsite_CertDir = $vsite_Basedir . '/wwwroot/certs';
 
-        $CipherLine = "        SSLProtocol -all +TLSv1.3 +TLSv1.2\n";
-        $CipherLine .= "        SSLCipherSuite    TLSv1.3   TLS_CHACHA20_POLY1305_SHA256:TLS_AES_256_GCM_SHA384:TLS_AES_128_GCM_SHA256\n";
-        $CipherLine .= "        SSLCipherSuite    SSL       ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305:EECDH+AESGCM:EDH+AESGCM\n";
-        $CipherLine .= "        SSLOpenSSLConfCmd Curves X25519:secp521r1:secp384r1:prime256v1\n";
-        $CipherLine .= "        SSLHonorCipherOrder On\n";
+        # bx-httpd-tls-modern — shared SoT (base-apache-glue)
+        $CipherLine = "        Include /usr/share/blueonyx/crypto/bx-httpd-tls-modern.conf\n";
 
         # Find out if we do have a CA-Cert:
         @ca_certs = $cce->scalar_to_array($vsite_SSL->{caCerts});

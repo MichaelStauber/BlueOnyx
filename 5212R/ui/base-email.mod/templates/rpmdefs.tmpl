@@ -206,6 +206,13 @@ fi
 
 <begin $CHANGELOG>
 
+* Fri Dec 04 2026 Michael Stauber <mstauber@solarspeed.net> 2.2.8-12
+- Postfix TLS hygiene (mail split): TLS 1.2+ protocols for smtpd/smtp
+  and submission/smtps; :25 stays security_level=may (delivery-first).
+- Always re-apply protocol floor on confgen run; drop lone
+  tls_eecdh_strong_curve; set tls_eecdh_auto_curves multi-curve when
+  supported.
+
 * Wed Nov 25 2026 Michael Stauber <mstauber@solarspeed.net> 2.2.8-11
 - Postfix virtual map: expand mail server alias wildcards
   (@alias -> @www.primary from Sendmail %1 rewrite) into explicit

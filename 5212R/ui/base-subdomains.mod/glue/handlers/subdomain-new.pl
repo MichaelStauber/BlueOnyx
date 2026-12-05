@@ -458,11 +458,8 @@ if (($vsite_ssl->{enabled} eq "1") && (-f "$vsite->{basedir}/wwwroot/certs/certi
 Protocols h2 http/1.1
 SSLengine on
 SSLCompression off
-SSLProtocol -all +TLSv1.3 +TLSv1.2
-SSLHonorCipherOrder On
-SSLCipherSuite    TLSv1.3   TLS_CHACHA20_POLY1305_SHA256:TLS_AES_256_GCM_SHA384:TLS_AES_128_GCM_SHA256
-SSLCipherSuite    SSL       ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305:EECDH+AESGCM:EDH+AESGCM
-SSLOpenSSLConfCmd Curves    X25519:secp521r1:secp384r1:prime256v1
+# bx-httpd-tls-modern — shared SoT (base-apache-glue)
+Include /usr/share/blueonyx/crypto/bx-httpd-tls-modern.conf
 $HSTS_line
 $cafile
 SSLCertificateFile $vsite->{basedir}/wwwroot/certs/certificate

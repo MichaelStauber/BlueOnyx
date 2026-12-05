@@ -56,6 +56,7 @@ information for [VENDOR]-[SERVICE].
 /etc/httpd/conf.d/email-autoconfigure.conf
 /etc/httpd/conf.d/zz-modperl-no-request-phase.conf
 /etc/httpd/conf.perl/00-default-vsite.pl
+/usr/share/blueonyx/crypto/bx-httpd-tls-modern.conf
 %attr(0755,root,root) /usr/sausalito/sbin/force_php_pool_update.pl
 %attr(0755,root,root) /usr/sausalito/sbin/fix_vsite_php_dir_perms.pl
 /usr/sausalito/sbin/fix_302_httpd_redirects.pl 
@@ -297,6 +298,18 @@ fi
 <end %POST-UNINSTALL>
 
 <begin $CHANGELOG>
+
+* Fri Dec 04 2026 Michael Stauber <mstauber@solarspeed.net> 2.4.9-18
+- Phase 3: central TLS profile bx-httpd-tls-modern.conf under
+  /usr/share/blueonyx/crypto/ (protocol, ciphers, hybrid Groups).
+- virtual_host.pl and 00-default-vsite.pl Include the shared file
+  instead of duplicating cipher strings.
+
+* Fri Dec 04 2026 Michael Stauber <mstauber@solarspeed.net> 2.4.9-17
+- TLS PQC hybrid KEX: SSLOpenSSLConfCmd Groups prefers
+  X25519MLKEM768 (then classical curves). Replaces Curves-only
+  list that blocked OpenSSL 3.5 hybrid negotiation on https.
+- virtual_host.pl and 00-default-vsite.pl.
 
 * Sat Nov 28 2026 Michael Stauber <mstauber@solarspeed.net> 2.4.9-16
 - set_apache_hostname.pl: stop infinite #ErrorLog "/var/log/httpd/error_log"

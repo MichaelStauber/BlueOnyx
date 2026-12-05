@@ -31,6 +31,7 @@ install_httpdconf:
 	mkdir -p $(PREFIX)/etc/httpd/conf.d
 	mkdir -p $(PREFIX)/etc/httpd/conf.perl
 	mkdir -p $(PREFIX)/var/www/html
+	mkdir -p $(PREFIX)/usr/share/blueonyx/crypto
 	#install -o root -g root -m 644 httpd/ssl_perl.conf $(PREFIX)/etc/httpd/conf.d
 	install -o root -g root -m 644 httpd/security.conf $(PREFIX)/etc/httpd/conf.d
 	install -o root -g root -m 644 httpd/ssl_bx.conf $(PREFIX)/etc/httpd/conf.d
@@ -40,6 +41,8 @@ install_httpdconf:
 	install -o root -g root -m 644 httpd/nginx-ssl-proxy.conf $(PREFIX)/etc/httpd/conf.d
 	install -o root -g root -m 644 httpd/email-autoconfigure.conf $(PREFIX)/etc/httpd/conf.d
 	install -o root -g root -m 644 httpd/zz-modperl-no-request-phase.conf $(PREFIX)/etc/httpd/conf.d
+	install -o root -g root -m 644 usr/share/blueonyx/crypto/bx-httpd-tls-modern.conf \
+		$(PREFIX)/usr/share/blueonyx/crypto/bx-httpd-tls-modern.conf
 
 	# Install robots.txt's:
 	install -o root -g root -m 644 httpd/robots.txt $(PREFIX)/var/www/html/robots.txt

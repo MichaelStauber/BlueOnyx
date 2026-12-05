@@ -48,6 +48,7 @@ information for [VENDOR]-[SERVICE].
 
 <begin glue>
 [AUTOFILL]
+%config(noreplace) %attr(0600,root,root) /etc/ssh/sshd_config.d/00-blueonyx-crypto.conf
 
 <end glue>
 
@@ -74,6 +75,16 @@ information for [VENDOR]-[SERVICE].
 # Restart CCEd: 
 if [ -d "/usr/sausalito/yumcce" ];then 
   touch /usr/sausalito/yumcce/restart
+fi
+
+# BlueOnyx SSH crypto drop-in (00-blueonyx-crypto.conf)
+if [ -f /etc/ssh/sshd_config.d/00-blueonyx-crypto.conf ]; then
+  if /usr/sbin/sshd -t >/dev/null 2>&1; then
+    systemctl try-restart sshd --no-block >/dev/null 2>&1 || \
+      /sbin/service sshd condrestart >/dev/null 2>&1 || :
+  else
+    echo "base-ssh: sshd -t failed after crypto drop-in; not restarting sshd" >&2
+  fi
 fi
 
 <end glue>
@@ -122,6 +133,12 @@ fi
 <end %POST-UNINSTALL>
 
 <begin $CHANGELOG>
+
+* Fri Dec 04 2026 Michael Stauber <mstauber@solarspeed.net> 2.2-7
+- Ship /etc/ssh/sshd_config.d/00-blueonyx-crypto.conf (ISO+DNF): prefer
+  hybrid PQ KEX on EL10 when available, modern ciphers, drop weak MACs
+  (hmac-sha1). First-wins vs crypto-policies via 00- prefix.
+- glue/Makefile installs the drop-in; %post runs sshd -t and try-restart.
 
 * Tue Jun 17 2025 Michael Stauber <mstauber@solarspeed.net> 2.2-6
 - Modified constructor/import_sshd_settings.pl to detect truncated

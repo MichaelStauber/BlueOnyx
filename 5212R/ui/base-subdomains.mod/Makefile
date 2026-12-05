@@ -7,7 +7,7 @@ VENDORNAME='Team BlueOnyx'
 SERVICE=subdomains
 
 VERSION=2.7.1
-RELEASE=4
+RELEASE=6
 
 # add a buildarch if desired
 BUILDARCH=noarch

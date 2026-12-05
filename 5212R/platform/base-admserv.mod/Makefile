@@ -7,7 +7,7 @@ VENDORNAME='Project BlueOnyx'
 SERVICE=admserv
 
 VERSION=2.4.1
-RELEASE=8
+RELEASE=10
 
 # add a buildarch if desired
 BUILDARCH=noarch

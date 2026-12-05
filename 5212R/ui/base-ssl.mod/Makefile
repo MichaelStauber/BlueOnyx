@@ -7,7 +7,7 @@ VENDORNAME='Project BlueOnyx'
 SERVICE=ssl
 
 VERSION=1.6.2
-RELEASE=6
+RELEASE=7
 
 # add a buildarch if desired
 BUILDARCH=noarch
@@ -19,7 +19,8 @@ BUILDUI=new
 BUILDGLUE=yes
 BUILDLOCALE=yes
 BUILDSRC=yes
-REQUIRES=blueonyx-le-acme perl-Net-SSL-ExpireDate perl-MIME-Lite socat
+# blueonyx-kemtrail is ExclusiveArch x86_64 (nested src RPM); listed so capstone pulls it on x86_64
+REQUIRES=blueonyx-le-acme blueonyx-kemtrail perl-Net-SSL-ExpireDate perl-MIME-Lite socat
 
 #########
 # some useful defines

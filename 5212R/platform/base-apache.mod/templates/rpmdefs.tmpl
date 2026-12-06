@@ -298,6 +298,14 @@ fi
 <end %POST-UNINSTALL>
 
 <begin $CHANGELOG>
+* Sun Dec 06 2026 Michael Stauber <mstauber@solarspeed.net> 2.4.9-19
+- php-fpm*.service: drop RestrictSUIDSGID=true. systemd blocks
+  mkdir/chmod modes that include setgid/setuid bits; WordPress
+  wp_mkdir_p() copies parent modes (often 02755 from setgid Vsite
+  web/uploads trees) and then fails to create new month folders
+  under wp-content/uploads with a misleading "parent not writable"
+  error. Existing month dirs still worked. Rest of the FPM hardening
+  block stays. 5210R never shipped this directive (EL8 systemd).
 
 * Fri Dec 04 2026 Michael Stauber <mstauber@solarspeed.net> 2.4.9-18
 - Phase 3: central TLS profile bx-httpd-tls-modern.conf under

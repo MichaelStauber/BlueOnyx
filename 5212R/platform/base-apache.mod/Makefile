@@ -7,7 +7,7 @@ VENDORNAME='Project BlueOnyx'
 SERVICE=apache
 
 VERSION=2.4.9
-RELEASE=18
+RELEASE=19
 
 # add a buildarch if desired
 BUILDARCH=noarch

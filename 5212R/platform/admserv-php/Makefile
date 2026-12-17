@@ -18,7 +18,7 @@
 #
 # PHP version:
 #   Default: newest $(PHP_MAJOR).x from php.net JSON API
-#   Pin:     make rpm PHP_VERSION=8.4.28
+#   Pin:     make rpm PHP_VERSION=8.4.29
 #   Offline fallback below must match the current security pin.
 #
 # SVN never stores PHP upstream tarballs or unpacked sources (build/ is ignored).
@@ -46,7 +46,7 @@ else
   PHP_VERSION_EFFECTIVE := $(shell $(RESOLVE_SCRIPT) $(PHP_MAJOR) 2>/dev/null)
 endif
 ifeq ($(strip $(PHP_VERSION_EFFECTIVE)),)
-  PHP_VERSION_EFFECTIVE := 8.4.28
+  PHP_VERSION_EFFECTIVE := 8.4.29
 endif
 PHP_VERSION     := $(PHP_VERSION_EFFECTIVE)
 
@@ -223,9 +223,26 @@ package: check-host guard-live
 		-e 's@XXX_RELEASE_XXX@$(RELEASE)@g' \
 		-e 's@XXX_ZEND_API_XXX@$(ZEND_API)@g' \
 		$(SPEC_IN) > $(SPEC_OUT)
-	printf '\n* %s Michael Stauber <mstauber@solarspeed.net>\n- %s-%s-%s: PHP %s security release (php.net 19 Nov 2026; CVE-2026-115560 and peers)\n' \
+	printf '\n* %s Michael Stauber <mstauber@solarspeed.net>\n- %s-%s-%s: PHP %s security release (php.net 17 Dec 2026)\n' \
 		"$$(date +'%a %b %d %Y')" \
 		"$(NAME)" "$(PHP_VERSION)" "$(RELEASE)" "$(PHP_VERSION)" \
+		>> $(SPEC_OUT)
+	printf '%s\n' \
+		'- Fixes CVE-2026-151113 (Apache SAPI use-after-free on internal redirect).' \
+		'- Fixes CVE-2026-150630 (Apache SAPI memory corruption after an aborted include).' \
+		'- Fixes CVE-2024-8928 (aborted requests leave temporary files on disk).' \
+		'- Fixes CVE-2026-150739 (DateTimeZone::getTransitions unbounded loop).' \
+		'- Fixes CVE-2026-150387 (PHP-FPM sample status page XSS).' \
+		'- Fixes CVE-2026-151070 (mysqlnd string-escaping bypass with charset gb18030).' \
+		'- Fixes CVE-2026-151083 (mysqlnd over-read in greeting and column-definition packets).' \
+		'- Fixes CVE-2026-150690 (OPcache shared-cache type confusion).' \
+		'- Fixes CVE-2026-150691 (JIT memory corruption if a process is killed during compilation).' \
+		'- Fixes CVE-2026-151112 (PDO Firebird BLOB fetch can return uninitialized memory).' \
+		'- Fixes CVE-2026-150728 (session files handler leaks path existence in strict mode).' \
+		'- Fixes CVE-2026-151055 (SOAP WSDL schema attribute that refers to itself).' \
+		'- Fixes CVE-2026-151056 (SOAP WSDL schema group references without a depth limit).' \
+		'- Fixes CVE-2026-128988 (escapeshellarg/escapeshellcmd bypass with legacy charsets).' \
+		'- Fixes CVE-2026-150185 (stale multibyte state in shell escaping can hang ZTS builds).' \
 		>> $(SPEC_OUT)
 	cp -a $(SPEC_OUT) $(RPM_SPECS)/$(NAME)-$(PHP_VERSION)-$(RELEASE).spec
 	rm -rf $(RPM_SOURCES)/$(NAME)-$(PHP_VERSION)-$(RELEASE)

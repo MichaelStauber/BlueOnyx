@@ -7,7 +7,7 @@ VENDORNAME='Project BlueOnyx'
 SERVICE=wizard
 
 VERSION=3.0.1
-RELEASE=12
+RELEASE=13
 
 # add a buildarch if desired
 BUILDARCH=noarch

@@ -36,12 +36,8 @@ else {
 # Sync CI4 .env and PHP admserv.ini with CODB timezone if they differ:
 my $ci4_env = '/usr/sausalito/ui/chorizo/ci4/.env';
 my $php_ini = '/etc/admserv/php.ini';
-if ((-f $ci4_env) && ($sys->{timeZone} ne '')) {
-    system("/bin/sed -i -e \"s|app\\.appTimezone = '.*'|app.appTimezone = '$sys->{timeZone}'|\" $ci4_env");
-}
-if ((-f $php_ini) && ($sys->{timeZone} ne '')) {
-    system("/bin/sed -i -e \"s|date\\.timezone = '.*'|date.timezone = '$sys->{timeZone}'|\" $php_ini");
-}
+bx_write_tz_assignment($ci4_env, 'app.appTimezone', $sys->{timeZone}) if (-f $ci4_env);
+bx_write_tz_assignment($php_ini, 'date.timezone', $sys->{timeZone}) if (-f $php_ini);
 
 # Make sure this isn't running on OpenVZ *and* has a time-server configured:
 if ((-e "/proc/user_beancounters") && (!-f "/etc/vz/conf/0.conf")) {
@@ -71,6 +67,36 @@ $cce->update($oid,"Time",{
 
 $cce->bye('SUCCESS');
 exit 0;
+
+# Zoneinfo token: letters, digits, underscore, plus, hyphen, and slashes.
+sub bx_tz_token {
+    my $zone = shift;
+    return (defined($zone) && ($zone =~ m{\A[A-Za-z0-9_+-]+(?:/[A-Za-z0-9_+-]+)*\z}));
+}
+
+# Replace key = 'value' in a config file. No shell.
+sub bx_write_tz_assignment {
+    my ($file, $key, $zone) = @_;
+    return 0 unless (defined($file) && -f $file);
+    return 0 unless bx_tz_token($zone);
+    return 0 unless (defined($key) && ($key =~ m{\A[A-Za-z0-9_.]+\z}));
+
+    open(my $in, '<', $file) or return 0;
+    local $/;
+    my $text = <$in>;
+    close($in);
+    return 0 unless defined($text);
+
+    my $count = ($text =~ s/(\Q$key\E\s*=\s*')[^']*(')/$1$zone$2/);
+    return 0 unless $count;
+
+    my $tmp = $file . '.bx-tz';
+    open(my $out, '>', $tmp) or return 0;
+    print $out $text;
+    close($out) or do { unlink($tmp); return 0; };
+    rename($tmp, $file) or do { unlink($tmp); return 0; };
+    return 1;
+}
 
 # 
 # Copyright (c) 2008-2026 Michael Stauber, SOLARSPEED.NET

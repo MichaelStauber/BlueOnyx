@@ -447,7 +447,8 @@ class WizardElmerProper extends BaseController {
                                         'trigger' => time()
                                         ), 'TempTime');
 
-            $CI->serverScriptHelper->shell("/usr/sausalito/sbin/setTime " . $time . " " . $timeZone . " " . $attributes['ntpAddress'] . " true", $output, "root", $CI->BX_SESSION['sessionId']);
+            $ntpForSet = isset($attributes['ntpAddress']) ? $attributes['ntpAddress'] : '';
+            $CI->serverScriptHelper->shell("/usr/sausalito/sbin/setTime " . escapeshellarg($time) . " " . escapeshellarg($timeZone) . " " . escapeshellarg($ntpForSet) . " true", $output, "root", $CI->BX_SESSION['sessionId']);
 
             // CCE errors that might have happened during submit to CODB:
             $CCEerrors = $CI->cceClient->errors();

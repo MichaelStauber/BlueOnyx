@@ -74,6 +74,9 @@ information for [VENDOR]-[SERVICE].
 <end glue>
 <begin ui>
 # ui post-install
+if [ -x /usr/bin/systemctl ]; then
+  /usr/bin/systemctl try-restart admserv-php-fpm &>/dev/null || :
+fi
 
 <end ui>
 <begin locale>
@@ -102,6 +105,11 @@ information for [VENDOR]-[SERVICE].
 <end %POST-UNINSTALL>
 
 <begin $CHANGELOG>
+
+* Sat Dec 19 2026 Michael Stauber <mstauber@solarspeed.net> 3.0.1-13
+- Wizard passes the clock and NTP server to setTime as separate
+  arguments, matching the Time page. Restart AdmServ PHP on upgrade
+  so the updated controller is loaded.
 
 * Sun Nov 15 2026 Greg Kuhnert <gkuhnert@compassnetworks.com.au> 3.0.1-12
 - glue/handlers/serverNameGui.pl: queue AdmServ reload at end of handler

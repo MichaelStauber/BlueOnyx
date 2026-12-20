@@ -17,8 +17,16 @@ my $epochTime = $time_obj->{epochTime};
 my $timeZone = $time_obj->{timeZone};
 
 if (($timeZone) && ($epochTime)) {
-    # Set Time, Timezone and NTP Server Address:
-    system("/usr/sausalito/sbin/setTime \"$epochTime\" \"$timeZone\" \"$ntpAddress\" \"true\"&");
+    # Set Time, Timezone and NTP Server Address.
+    # List-form exec: do not pass the values through a shell.
+    # Fork so this handler can release CCE before setTime writes System.Time.
+    my $ntpArg = defined($ntpAddress) ? $ntpAddress : '';
+    local $SIG{CHLD} = 'IGNORE';
+    my $pid = fork();
+    if (defined($pid) && ($pid == 0)) {
+        exec('/usr/sausalito/sbin/setTime', $epochTime, $timeZone, $ntpArg, 'true');
+        exit 1;
+    }
 }
 
 $cce->bye('SUCCESS');

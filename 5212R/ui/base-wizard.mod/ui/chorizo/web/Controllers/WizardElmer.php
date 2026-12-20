@@ -432,7 +432,7 @@ class WizardElmer extends BaseController {
                                             ), 'TempTime');
                 $errors = array_merge($errors, $CI->cceClient->errors());
 
-                $CI->serverScriptHelper->shell("/usr/sausalito/sbin/setTime " . $date . " " . $timeZone . " " . "" . " false", $output, "root", $BX_SESSION['sessionId']);
+                $CI->serverScriptHelper->shell("/usr/sausalito/sbin/setTime " . escapeshellarg($date) . " " . escapeshellarg($timeZone) . " " . escapeshellarg("") . " false", $output, "root", $BX_SESSION['sessionId']);
 
                 //
                 //-- Set Network:

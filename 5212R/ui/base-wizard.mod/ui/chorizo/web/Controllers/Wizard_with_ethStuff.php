@@ -390,7 +390,7 @@ class Wizard extends MX_Controller {
 				                            ), 'TempTime');
 				$errors = array_merge($errors, $cceClient->errors());
 
-				$serverScriptHelper->shell("/usr/sausalito/sbin/setTime " . $date . " " . $timeZone . " " . "" . " false", $output, "root", $sessionId);
+				$serverScriptHelper->shell("/usr/sausalito/sbin/setTime " . escapeshellarg($date) . " " . escapeshellarg($timeZone) . " " . escapeshellarg("") . " false", $output, "root", $sessionId);
 
 				//
 				//-- Set Network:

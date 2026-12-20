@@ -7,7 +7,7 @@ VENDORNAME='Project BlueOnyx'
 SERVICE=shell
 
 VERSION=1.4
-RELEASE=22
+RELEASE=23
 
 # add a buildarch if desired
 BUILDARCH=noarch

@@ -135,6 +135,11 @@ fi
 
 <begin $CHANGELOG>
 
+* Sun Dec 20 2026 Michael Stauber <mstauber@solarspeed.net> 1.4-23
+- Jailkit.pm: a scoped reconcile (user Shell save, or --site) must not
+  rebuild host jk_lsh.ini from that one site. Host policy and the jail
+  mirror always use the full site list. site scope limits --full repair only.
+
 * Wed Dec 03 2026 Michael Stauber <mstauber@solarspeed.net> 1.4-22
 - Jailkit.pm: [group siteN] must ship full executables=/paths= (jk_lsh does
   not honor include=DEFAULT). Covers both GUI chroot modes:

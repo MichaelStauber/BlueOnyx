@@ -69,7 +69,8 @@ my $DEFAULT_PATHS = '/bin, /usr/bin, /usr/libexec/openssh';
 #   cce              => CCE object (required unless dry inventory-only)
 #   policy_only      => 1  (default) host INI + mirror
 #   full             => 1  also binary/ldd repair (like old integrity)
-#   site             => 'siteN' optional scope for mirror/repair
+#   site             => 'siteN' optional scope for full binary repair only.
+#                       Host policy and the jail mirror always cover every site.
 #   include_orphans  => 1 (default) disk jails + jk_chrootsh users
 #   dry_run          => 1
 #   quiet            => 1
@@ -133,19 +134,15 @@ sub reconcile {
 
     my $info = collect_sites($cce, include_orphans => $include_orphans);
     my @sites = @{$info->{sites} || []};
+    # Scope must not shrink the host policy or the mirror. write_host_policy
+    # rebuilds the whole managed block, and status cmp's every jail INI
+    # against that one host file. A user Shell save (or --site) used to
+    # leave only [group siteN] on the host and cmp=0 on every other jail.
+    # Scope limits full_repair only. Do not invent a shell=>'0' group for
+    # a name collect_sites did not return: that would be the wrong allowlist.
+    my @repair_sites = @sites;
     if ($site_scope) {
-        @sites = grep { $_ eq $site_scope } @sites;
-        # still allow scoped site even if only known via scope string
-        if (!@sites && $site_scope =~ /^site\d+$/) {
-            push @sites, $site_scope;
-            $info->{site_data}{$site_scope} ||= {
-                name   => $site_scope,
-                root   => homedir_get_group_dir($site_scope) || ("/home/.sites/$site_scope"),
-                shell  => '0',
-                cce    => 0,
-                orphan => 1,
-            };
-        }
+        @repair_sites = grep { $_ eq $site_scope } @sites;
     }
     $result->{sites} = \@sites;
 
@@ -198,7 +195,7 @@ sub reconcile {
     }
 
     if ($full) {
-        my $ferr = full_repair($cce, $info, \@sites, dry_run => $dry, quiet => $quiet, say => $say);
+        my $ferr = full_repair($cce, $info, \@repair_sites, dry_run => $dry, quiet => $quiet, say => $say);
         if ($ferr) {
             $result->{errors} += $ferr;
             $result->{ok} = 0;

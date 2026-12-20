@@ -35,7 +35,8 @@ repair jail binaries after OS package updates.
   --force         Ignore the full-run daily guard
   --dry-run       Do not write files or repair jails
   --status        Read-only drift report (exit 1 if drift)
-  --site siteN    Limit mirror/repair to one site (host policy still global)
+  --site siteN    Limit --full binary repair to one site (host policy and
+                  jail mirror stay global)
 HELP
         exit 0;
     }

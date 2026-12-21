@@ -298,6 +298,13 @@ fi
 <end %POST-UNINSTALL>
 
 <begin $CHANGELOG>
+* Mon Dec 21 2026 Greg Kuhnert <gkuhnert@compassnetworks.com.au> 2.4.9-20
+- virtual_host.pl: apply per-application PHP-D overrides to FPM without
+  changing the CCE vsite baseline. Numeric settings use unit-aware maximums,
+  boolean settings use the exact proposed value, and each effective setting
+  is emitted once with the selected operator. Complete directive values are
+  preserved; suPHP and DSO output paths were not rewritten, and no-override
+  FPM rendering remains unchanged.
 * Sun Dec 06 2026 Michael Stauber <mstauber@solarspeed.net> 2.4.9-19
 - php-fpm*.service: drop RestrictSUIDSGID=true. systemd blocks
   mkdir/chmod modes that include setgid/setuid bits; WordPress

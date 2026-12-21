@@ -402,7 +402,6 @@ sub edit_vhost
     # Do we have custom HTTPD config? Eg PHP settings?
     if (-d $custom_php_include_dir) {
         foreach my $fp (glob("$custom_php_include_dir/*.ini")) {
-            @splitted = ();
             $php_operator = '';
             $php_flag = '';
             $php_value = '';
@@ -413,21 +412,8 @@ sub edit_vhost
                     # Skip lines that start with # or ; and therefore are comments:
                     next;
                 }
-                (@splitted) = split(/\s/, $_);
-                $s = @splitted; 
-                if ($s gt '3') {
-                    &debug_msg("Got more than three segments.\n");
-                    $php_operator = shift(@splitted);
-                    $php_flag = shift(@splitted);
-                    $php_value = sprintf '%s ' x @splitted, @splitted;
-                }
-                else {
-                    &debug_msg("Got exactly three segments.\n");
-                    $php_operator = $splitted[0];
-                    $php_flag = $splitted[1];
-                    $php_value = $splitted[2];
-                }
-                push(@app_php_vars, ("$php_operator|$php_flag|$php_value"));
+                my $record = _php_d_parse_line($_);
+                push @app_php_vars, $record if defined $record;
             }
             close $fh or die "can't read close '$fp': $OS_ERROR";
         }
@@ -435,7 +421,7 @@ sub edit_vhost
 
     # Walk through the PHP config we inherited from the conf file:
     foreach (@app_php_vars) {
-        ($php_operator, $php_flag, $php_value) = split(/\|/, $_);
+        ($php_operator, $php_flag, $php_value) = split(/\|/, $_, 3);
         if ((length($php_operator) gt "0") && (length($php_flag) gt "0") && (length($php_value) gt "0")) {
             &debug_msg("Debug1: $php_operator - $php_flag - $php_value \n");
         
@@ -507,7 +493,7 @@ sub edit_vhost
     if ($easy_way > 0) {
         $php_gui_writeoff = {};
         foreach (@php_vars_that_need_changing) {
-            ($php_operator, $php_flag, $php_value) = split(/\|/, $_);
+            ($php_operator, $php_flag, $php_value) = split(/\|/, $_, 3);
             &debug_msg("Pushing $php_flag - $php_value for the easy way. \n");
             $php_gui_writeoff->{"$php_flag"} = "$php_value";
         }
@@ -518,18 +504,18 @@ sub edit_vhost
     if ($hard_way > 0) {
         &debug_msg("There are $hard_way unsupported flags left to settle.\n");
         $php_extra_cfg  = "";
-        $php_fpm_extra_cfg  = "";
         foreach (@php_vars_that_need_changing_the_hard_way) {
-            ($php_operator, $php_flag, $php_value) = split(/\|/, $_);
+            ($php_operator, $php_flag, $php_value) = split(/\|/, $_, 3);
             if (($php_operator eq "php_admin_value") || ($php_operator eq "php_admin_flag") || ($php_operator eq "php_value") || ($php_operator eq "php_flag")) {
                 if ((length($php_operator) gt "0") && (length($php_flag) gt "0") && (length($php_value) gt "0")) {
                     $php_extra_cfg .=  "$php_operator $php_flag $php_value\n";
-                    $php_fpm_extra_cfg .=  "$php_operator" . '[' . "$php_flag" . ']' . " = $php_value\n";
                     &debug_msg("$php_operator $php_flag $php_value\n");
                 }
             }
         }
     }
+
+    our $php_d_overrides = _php_d_effective_overrides(\@app_php_vars, $PHP_Vsite);
 
     ######################################## End vsite/php.d parsing stuff ##########################################
 
@@ -1357,6 +1343,82 @@ END
 ### Subroutines:
 #
 
+sub _php_d_parse_line {
+    my ($line) = @_;
+    return undef unless defined $line;
+    return undef unless $line =~ /^\s*(php_(?:admin_)?(?:value|flag))\s+(\S+)\s+(.+?)\s*$/;
+    return join('|', $1, $2, $3);
+}
+
+sub _php_d_value_bytes {
+    my ($value) = @_;
+    return undef unless defined $value;
+    $value =~ s/^\s+|\s+$//g;
+    return undef unless $value =~ /^(\d+)([KMGT]?)$/i;
+    my ($number, $unit) = ($1, uc($2));
+    my %multiplier = (
+        '' => 1,
+        K => 1024,
+        M => 1024 * 1024,
+        G => 1024 * 1024 * 1024,
+        T => 1024 * 1024 * 1024 * 1024,
+    );
+    return $number * $multiplier{$unit};
+}
+
+sub _php_d_normalize_boolean {
+    my ($value) = @_;
+    return 'On' if defined $value && $value =~ /^on$/i;
+    return 'Off' if defined $value && $value =~ /^off$/i;
+    return $value;
+}
+
+sub _php_d_effective_overrides {
+    my ($records, $baseline) = @_;
+    my %overrides;
+    $baseline ||= {};
+    foreach my $record (@{$records || []}) {
+        my ($operator, $flag, $value) = split(/\|/, $record, 3);
+        next unless defined $operator && $operator =~ /^php_(?:admin_)?(?:value|flag)$/;
+        next unless defined $flag && length($flag) && defined $value && length($value);
+        next if exists $overrides{$flag};
+
+        my $use_app = 1;
+        my $is_boolean = $operator =~ /flag$/i || $value =~ /^(?:on|off)$/i;
+        $value = _php_d_normalize_boolean($value) if $is_boolean;
+        my $baseline_value = $baseline->{$flag};
+        if (defined $baseline_value && $baseline_value ne '' && !$is_boolean) {
+            my $app_bytes = _php_d_value_bytes($value);
+            my $baseline_bytes = _php_d_value_bytes($baseline_value);
+            if (defined $app_bytes && defined $baseline_bytes) {
+                $use_app = $app_bytes > $baseline_bytes ? 1 : 0;
+            }
+        }
+        $overrides{$flag} = {
+            operator => $operator,
+            value => $value,
+            use_app => $use_app,
+        };
+    }
+    return \%overrides;
+}
+
+sub _fpm_php_pool_without_overrides {
+    my ($pool_conf, $overrides) = @_;
+    $overrides ||= {};
+    foreach my $flag (keys %{$overrides}) {
+        my $override = $overrides->{$flag};
+        next unless $override->{use_app};
+        $pool_conf =~ s/^[ \t]*php_(?:admin_)?(?:value|flag)\[\Q$flag\E\][ \t]*=.*\n//mg;
+    }
+    return $pool_conf;
+}
+
+sub _fpm_php_setting_line {
+    my ($operator, $flag, $value) = @_;
+    return $operator . '[' . $flag . '] = ' . $value . "\n";
+}
+
 sub debug_msg {
     if ($DEBUG) {
         my $msg = shift;
@@ -1845,8 +1907,13 @@ sub handle_fpm_pools {
         }
 
         # Add vsite/php.d/* include related extras:
+        $pool_conf = _fpm_php_pool_without_overrides($pool_conf, $php_d_overrides);
         $pool_conf .= "; From $custom_php_include_dir/:\n";
-        $pool_conf .= $php_fpm_extra_cfg;
+        foreach my $flag (sort keys %{$php_d_overrides}) {
+            my $override = $php_d_overrides->{$flag};
+            next unless $override->{use_app};
+            $pool_conf .= _fpm_php_setting_line($override->{operator}, $flag, $override->{value});
+        }
 
         # Edit the Pool config file or die!:
         &debug_msg("Editing PHP-FPM pool config $pool_file through php_vsite_handler.pl \n");

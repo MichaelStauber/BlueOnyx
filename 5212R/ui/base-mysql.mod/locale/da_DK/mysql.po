@@ -708,5 +708,8 @@ msgstr "SQL-sikkerhedskopien blev slettet med succes."
 msgid "sqlCreate_OK"
 msgstr "SQL-databasen er blevet oprettet med succes."
 
+msgid "dbRenameRefused"
+msgstr "The database name and database user were not changed. Changing them here would delete the current database and create an empty one. Use Add to create another database."
+
 msgid "sqlDel_OK"
 msgstr "SQL-databasen er blevet slettet med succes."

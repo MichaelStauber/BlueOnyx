@@ -297,58 +297,61 @@ class MYSQL_VsiteExtension extends UIExtension {
         $MYSQL_Vsite = $cce->get($parameters['CCE_OID'], 'MYSQL_Vsite');
 
         // Should MySQL be turned on or off?
-        if ($this->attributes['solmysql_enabled'] == '1') {
+        // No field in this POST is not an untick. Extra-DB adds must not land here,
+        // and a missing checkbox must not DROP the live database.
+        if (!isset($this->attributes['solmysql_enabled'])) {
+            return;
+        }
+        $enabled_flag = $this->attributes['solmysql_enabled'];
+        if ($enabled_flag === 'on') {
+            $enabled_flag = '1';
+        }
+
+        if ($enabled_flag == '1') {
             // It should be turned on or be left on.
 
             // Current state is:
             if ($MYSQL_Vsite['enabled'] == '1') {
-                // It is already on. Do we just save the same info, or do we change it?
-                if (($MYSQL_Vsite['username'] != $this->attributes['solmysql_username']) || ($MYSQL_Vsite['DB'] != $this->attributes['solmysql_DB'])) {
-                    // Username and or DB are different from what we had on record. So we destroy the new database and user first and then create
-                    // a new one with the new details.
-
-                    // Destroy existing user and DB:
-                    $action = 'destroy';
-                    $cce->set($parameters['CCE_OID'], 'MYSQL_Vsite', array(
-                                        'enabled' => '0',
-                                        'username' => $MYSQL_Vsite['username'],
-                                        'pass' => $MYSQL_Vsite['pass'],
-                                        'DB' => $MYSQL_Vsite['DB'],
-                                        'host' => $MYSQL_Vsite['host'],
-                                        'port' => $MYSQL_Vsite['port'],
-                                        'maxDBs' => $MYSQL_Vsite['maxDBs'],
-                                        'hidden' => time(),
-                                        $action => time()
-                                        ));
-                    // Don't show error, as deletion might fail when DB is already gone:
-                    //$errors = array_merge($errors, $cce->errors());
-
-                    // Create new user and DB:
-                    $action = 'create';
-                    $cce->set($parameters['CCE_OID'], 'MYSQL_Vsite', array(
-                                        'enabled' => $this->attributes['solmysql_enabled'],
-                                        'username' => $this->attributes['solmysql_username'],
-                                        'pass' => $this->attributes['solmysql_pass'],
-                                        'DB' => $this->attributes['solmysql_DB'],
-                                        'host' => $this->attributes['solmysql_host'],
-                                        'port' => $this->attributes['solmysql_Port'],
-                                        'maxDBs' => $this->attributes['maxDBs'],
-                                        'hidden' => time(),
-                                        $action => time()
-                                        ));
-                    $errors = array_merge($errors, $cce->errors());
-
+                // Already on. A different username or DB name used to DROP the
+                // live database and CREATE an empty one. Refuse that. Password,
+                // host, port and maxDBs may still be saved. Username and DB stay.
+                $posted_user = array_key_exists('solmysql_username', $this->attributes) ? (string) $this->attributes['solmysql_username'] : null;
+                $posted_db = array_key_exists('solmysql_DB', $this->attributes) ? (string) $this->attributes['solmysql_DB'] : null;
+                $stored_user = isset($MYSQL_Vsite['username']) ? (string) $MYSQL_Vsite['username'] : '';
+                $stored_db = isset($MYSQL_Vsite['DB']) ? (string) $MYSQL_Vsite['DB'] : '';
+                $rename_refused = false;
+                if (($posted_user !== null && $posted_user !== $stored_user) || ($posted_db !== null && $posted_db !== $stored_db)) {
+                    $rename_refused = true;
+                    if (!class_exists('I18n')) {
+                        include_once('I18n.php');
+                    }
+                    $i18n = new I18n('base-mysql');
+                    $errors[] = ErrorMessage($i18n->get('[[base-mysql.dbRenameRefused]]'));
                 }
-                else {
-                    // Username and/or DB are the same as before. So we just update the info without 'create' or 'destroy':
-                    $cce->set($parameters['CCE_OID'], 'MYSQL_Vsite', array(
-                                        'username' => $this->attributes['solmysql_username'],
-                                        'pass' => $this->attributes['solmysql_pass'],
-                                        'DB' => $this->attributes['solmysql_DB'],
-                                        'host' => $this->attributes['solmysql_host'],
-                                        'port' => $this->attributes['solmysql_Port'],
-                                        'maxDBs' => $this->attributes['maxDBs'],
-                                        ));
+
+                $update = array();
+                if (isset($this->attributes['solmysql_pass']) && $this->attributes['solmysql_pass'] !== '') {
+                    $update['pass'] = $this->attributes['solmysql_pass'];
+                }
+                if (isset($this->attributes['solmysql_host']) && $this->attributes['solmysql_host'] !== '') {
+                    $update['host'] = $this->attributes['solmysql_host'];
+                }
+                if (isset($this->attributes['solmysql_Port']) && $this->attributes['solmysql_Port'] !== '') {
+                    $update['port'] = $this->attributes['solmysql_Port'];
+                }
+                if (isset($this->attributes['maxDBs']) && $this->attributes['maxDBs'] !== '') {
+                    $update['maxDBs'] = $this->attributes['maxDBs'];
+                }
+                if (!$rename_refused) {
+                    if ($posted_user !== null) {
+                        $update['username'] = $posted_user;
+                    }
+                    if ($posted_db !== null) {
+                        $update['DB'] = $posted_db;
+                    }
+                }
+                if (count($update) > 0) {
+                    $cce->set($parameters['CCE_OID'], 'MYSQL_Vsite', $update);
                     $errors = array_merge($errors, $cce->errors());
                 }
             }
@@ -357,7 +360,7 @@ class MYSQL_VsiteExtension extends UIExtension {
                 // So we can freely create a new user and database without worries.
                 $action = 'create';
                 $cce->set($parameters['CCE_OID'], 'MYSQL_Vsite', array(
-                                    'enabled' => $this->attributes['solmysql_enabled'],
+                                    'enabled' => '1',
                                     'username' => $this->attributes['solmysql_username'],
                                     'pass' => $this->attributes['solmysql_pass'],
                                     'DB' => $this->attributes['solmysql_DB'],
@@ -370,8 +373,8 @@ class MYSQL_VsiteExtension extends UIExtension {
                 $errors = array_merge($errors, $cce->errors());
             }
         }
-        else {
-            // MySQL has been unticked. So we unscrupulously run a delete:
+        elseif ($enabled_flag == '0') {
+            // Explicit untick only. A missing checkbox never reaches this branch.
             $action = 'destroy';
             $cce->set($parameters['CCE_OID'], 'MYSQL_Vsite', array(
                                 'enabled' => '0',

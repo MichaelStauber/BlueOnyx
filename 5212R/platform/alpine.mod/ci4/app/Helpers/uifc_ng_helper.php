@@ -1455,10 +1455,35 @@ function simplify_number_diskspace ($number, $literal, $cnt, $extra) {
 function string_convert_adminica_error_to_elmer_error ($error) {
 
     if ($error instanceof CceError) {
-        // CceError's are Objects, not strings. Manually construct error:
-        $alert_message = 'CCE Error: ' . $error->code . ' - OID: ' . $error->oid;
-        $out_error = ErrorMessage($alert_message);
-        return $out_error;
+        // Show the handler text. Code and OID alone ("CCE Error: 5 - OID: 0")
+        // hide the WARN/FAIL message. An empty message is not an error the
+        // page should count or display.
+        $msg = '';
+        if (method_exists($error, 'getMessage')) {
+            $msg = trim((string) $error->getMessage());
+        }
+        if ($msg === '') {
+            return '';
+        }
+        if (class_exists('I18n') && strpos($msg, '[[') !== false) {
+            $lang = 'en_US';
+            if (function_exists('get_instance')) {
+                $CI = get_instance();
+                if (isset($CI->BX_SESSION['loginUser']['localePreference']) && $CI->BX_SESSION['loginUser']['localePreference'] !== '') {
+                    $lang = $CI->BX_SESSION['loginUser']['localePreference'];
+                }
+            }
+            $i18n = new I18n('base-alpine', $lang);
+            $vars = array();
+            if (method_exists($error, 'getKey') && $error->getKey() !== '' && $error->getKey() !== null) {
+                $vars['key'] = $error->getKey();
+            }
+            $translated = $i18n->get($msg, '', $vars);
+            if (is_string($translated) && $translated !== '') {
+                $msg = $translated;
+            }
+        }
+        return ErrorMessage($msg);
     }
     else {
 

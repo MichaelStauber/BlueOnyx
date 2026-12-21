@@ -711,5 +711,8 @@ msgstr "Das SQL-Backup wurde erfolgreich gelöscht."
 msgid "sqlCreate_OK"
 msgstr "Die SQL-Datenbank wurde erfolgreich erstellt."
 
+msgid "dbRenameRefused"
+msgstr "Datenbankname und Datenbankbenutzer wurden nicht geändert. Eine Änderung würde die bestehende Datenbank löschen und eine leere neu anlegen. Weitere Datenbanken bitte über Hinzufügen anlegen."
+
 msgid "sqlDel_OK"
 msgstr "Die SQL-Datenbank wurde erfolgreich gelöscht."

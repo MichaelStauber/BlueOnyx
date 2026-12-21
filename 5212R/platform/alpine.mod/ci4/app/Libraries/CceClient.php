@@ -535,12 +535,19 @@ class CceClient {
         $errors = ($this->backend === self::BACKEND_CCE_SO) ? ccephp_errors($this->handle) : $this->ERRORS;
         $errorObjs = [];
         foreach ($errors as $e) {
+            $msg = isset($e['message']) ? trim((string) $e['message']) : '';
+            if ($msg === '') {
+                // No handler text. Do not synthesize "CCE Error: N - OID: 0"
+                // and do not let an empty object fail count($errors). A real
+                // failure still carries a message and is returned below.
+                continue;
+            }
             $ekey = is_array($e['key'] ?? null) ? reset($e['key']) : ($e['key'] ?? '');
             $errorObjs[] = new CceError(
                 $e['code'] ?? 'UNKNOWN',
                 $e['oid'] ?? '-1',
                 $ekey,
-                $e['message'] ?? 'Unknown error'
+                $msg
             );
         }
         return $errorObjs;

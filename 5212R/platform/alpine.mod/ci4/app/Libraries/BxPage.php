@@ -516,11 +516,18 @@ class BxPage extends Controller {
         if ($Theme === 'elmer') {
             if (is_array($errors)) {
                 foreach ($errors as $key => $that_error) {
-                    $cleaned_errors[] = convert_adminica_error_to_elmer_error($that_error);
+                    $converted = convert_adminica_error_to_elmer_error($that_error);
+                    if ($converted === '' || $converted === null) {
+                        continue;
+                    }
+                    $cleaned_errors[] = $converted;
                 }
             }
             else {
                 $cleaned_errors = convert_adminica_error_to_elmer_error($errors);
+                if ($cleaned_errors === '' || $cleaned_errors === null) {
+                    $cleaned_errors = array();
+                }
             }
         }
         else {

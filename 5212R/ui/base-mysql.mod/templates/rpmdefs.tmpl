@@ -120,6 +120,11 @@ fi
 
 <begin $CHANGELOG>
 
+* Sun Dec 20 2026 Michael Stauber <mstauber@solarspeed.net> 2.8.1-5
+- Vsite MySQL Add no longer runs the enable handler, so adding a database cannot DROP the primary database.
+- Refusing a database-name or username change instead of DROP plus an empty CREATE. An explicit disable still removes the database. A missing enable field does not.
+- SQL dump read and write paths for the vsite database are always basedir/wwwroot/sql, matching Easy-Migrate on 5210R/5211R/5212R.
+
 * Mon Dec 08 2025 Michael Stauber <mstauber@solarspeed.net> 2.8.1-4
 - Fixed version related display issues.
 - Modified ui/chorizo/web/Controllers/Dbbackup.php

@@ -718,5 +718,8 @@ msgstr "La sauvegarde SQL a été supprimée avec succès."
 msgid "sqlCreate_OK"
 msgstr "La base de données SQL a été créée avec succès."
 
+msgid "dbRenameRefused"
+msgstr "The database name and database user were not changed. Changing them here would delete the current database and create an empty one. Use Add to create another database."
+
 msgid "sqlDel_OK"
 msgstr "La base de données SQL a été supprimée avec succès."

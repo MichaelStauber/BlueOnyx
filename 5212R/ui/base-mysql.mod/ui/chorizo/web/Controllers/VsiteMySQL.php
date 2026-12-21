@@ -171,12 +171,19 @@ class VsiteMySQL extends BaseController {
 
         if ($this->request->getPost(NULL, NULL, TRUE)) {
 
-            // Handle AutoFeatures:
-            $autoFeatures = new AutoFeatures($CI->serverScriptHelper, $attributes);
-            $cce_info = array('CCE_OID' => $vsite['OID']);
-            list($cce_info['CCE_SERVICES_OID']) = $CI->cceClient->find('VsiteServices');
-            $af_errors = $autoFeatures->handle('modifyMySQL.Vsite', $cce_info);
-            $errors = array_merge($errors, $af_errors);
+            // Adding another database posts new_db_name / Unassigned_DBs only.
+            // Do not run the Vsite enable handler on that POST: it treats a
+            // missing enable checkbox, or a different primary name, as
+            // "replace the live database" and DROP DATABASE runs.
+            $is_add_db_post = (isset($attributes['new_db_name']) || isset($attributes['Unassigned_DBs']));
+            if (!$is_add_db_post) {
+                // Handle AutoFeatures:
+                $autoFeatures = new AutoFeatures($CI->serverScriptHelper, $attributes);
+                $cce_info = array('CCE_OID' => $vsite['OID']);
+                list($cce_info['CCE_SERVICES_OID']) = $CI->cceClient->find('VsiteServices');
+                $af_errors = $autoFeatures->handle('modifyMySQL.Vsite', $cce_info);
+                $errors = array_merge($errors, $af_errors);
+            }
 
             // Variable cleanup to remove what we don't want to update in CODB:
             if (isset($attributes['solmysql_username'])) {

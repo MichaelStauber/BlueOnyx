@@ -235,6 +235,10 @@ fi
 <end %POST-UNINSTALL>
 
 <begin $CHANGELOG>
+* Sun Dec 20 2026 Michael Stauber <mstauber@solarspeed.net> 5.2-63
+- Elmer no longer replaces a CCE error with "CCE Error: N - OID: 0". The handler message is shown.
+- CCE errors with an empty message are not returned and do not count as form errors. Errors that still have a message still block the save.
+
 * Mon Nov 02 2026 Michael Stauber <mstauber@solarspeed.net> 5.2-61
 - ionCube Routes gate: allow single-target //0038e (encode_83) and modern
   copyright; only skip ICB0-81-only and legacy //0030b / license-era encodes.

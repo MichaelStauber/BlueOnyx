@@ -708,6 +708,9 @@ msgstr "Il backup SQL è stato eliminato con successo."
 msgid "sqlCreate_OK"
 msgstr "Il database SQL è stato creato con successo."
 
+msgid "dbRenameRefused"
+msgstr "The database name and database user were not changed. Changing them here would delete the current database and create an empty one. Use Add to create another database."
+
 msgid "sqlDel_OK"
 msgstr "Il database SQL è stato eliminato con successo."
 

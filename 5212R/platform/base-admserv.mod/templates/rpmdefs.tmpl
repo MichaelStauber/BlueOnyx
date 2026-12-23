@@ -169,6 +169,13 @@ fi
 <end %POST-UNINSTALL>
 
 <begin $CHANGELOG>
+* Wed Dec 23 2026 Michael Stauber <mstauber@solarspeed.net> 2.4.1-11
+- ssl.conf: set Protocols h2 http/1.1 so AdmServ HTTPS on port 81
+  offers HTTP/2 via ALPN again. The global Protocols line lived next
+  to the legacy port 444 VirtualHost and was removed with it
+  (2.4.1-7). mod_http2 and the event MPM stayed loaded, but Apache
+  defaults to http/1.1 when Protocols does not list h2.
+
 * Fri Dec 04 2026 Michael Stauber <mstauber@solarspeed.net> 2.4.1-10
 - Include shared bx-httpd-tls-modern.conf (base-apache) for protocol,
   ciphers and hybrid Groups instead of local copies in ssl.conf.

@@ -395,6 +395,7 @@ sub edit_vhost
     @php_vars_that_need_changing_the_hard_way = ();
     @app_php_vars = ();
     $vsite_php_settings_writeoff_extra = {};
+    $fpm_php_loosen = {};
 
     # GUI supported PHP flags that we check against:
     @php_gui_supported = qw/register_globals safe_mode safe_mode_gid max_execution_time max_input_time memory_limit post_max_size upload_max_filesize allow_url_fopen allow_url_include/;
@@ -402,32 +403,11 @@ sub edit_vhost
     # Do we have custom HTTPD config? Eg PHP settings?
     if (-d $custom_php_include_dir) {
         foreach my $fp (glob("$custom_php_include_dir/*.ini")) {
-            @splitted = ();
-            $php_operator = '';
-            $php_flag = '';
-            $php_value = '';
             open my $fh, "<", $fp or die "can't read open '$fp': $OS_ERROR";
             while (<$fh>) {
-                &debug_msg("Processing $fh with content: $_ \n");
-                if (($_ =~ /^#(.*)$/i) || ($_ =~ /^;(.*)$/i)) {
-                    # Skip lines that start with # or ; and therefore are comments:
-                    next;
-                }
-                (@splitted) = split(/\s/, $_);
-                $s = @splitted; 
-                if ($s gt '3') {
-                    &debug_msg("Got more than three segments.\n");
-                    $php_operator = shift(@splitted);
-                    $php_flag = shift(@splitted);
-                    $php_value = sprintf '%s ' x @splitted, @splitted;
-                }
-                else {
-                    &debug_msg("Got exactly three segments.\n");
-                    $php_operator = $splitted[0];
-                    $php_flag = $splitted[1];
-                    $php_value = $splitted[2];
-                }
-                push(@app_php_vars, ("$php_operator|$php_flag|$php_value"));
+                &debug_msg("Processing $fp with content: $_ \n");
+                my $record = _php_d_parse_line($_);
+                push @app_php_vars, $record if defined $record;
             }
             close $fh or die "can't read close '$fp': $OS_ERROR";
         }
@@ -435,7 +415,7 @@ sub edit_vhost
 
     # Walk through the PHP config we inherited from the conf file:
     foreach (@app_php_vars) {
-        ($php_operator, $php_flag, $php_value) = split(/\|/, $_);
+        ($php_operator, $php_flag, $php_value) = split(/\|/, $_, 3);
         if ((length($php_operator) gt "0") && (length($php_flag) gt "0") && (length($php_value) gt "0")) {
             &debug_msg("Debug1: $php_operator - $php_flag - $php_value \n");
         
@@ -507,7 +487,7 @@ sub edit_vhost
     if ($easy_way > 0) {
         $php_gui_writeoff = {};
         foreach (@php_vars_that_need_changing) {
-            ($php_operator, $php_flag, $php_value) = split(/\|/, $_);
+            ($php_operator, $php_flag, $php_value) = split(/\|/, $_, 3);
             &debug_msg("Pushing $php_flag - $php_value for the easy way. \n");
             $php_gui_writeoff->{"$php_flag"} = "$php_value";
         }
@@ -520,16 +500,24 @@ sub edit_vhost
         $php_extra_cfg  = "";
         $php_fpm_extra_cfg  = "";
         foreach (@php_vars_that_need_changing_the_hard_way) {
-            ($php_operator, $php_flag, $php_value) = split(/\|/, $_);
+            ($php_operator, $php_flag, $php_value) = split(/\|/, $_, 3);
             if (($php_operator eq "php_admin_value") || ($php_operator eq "php_admin_flag") || ($php_operator eq "php_value") || ($php_operator eq "php_flag")) {
                 if ((length($php_operator) gt "0") && (length($php_flag) gt "0") && (length($php_value) gt "0")) {
                     $php_extra_cfg .=  "$php_operator $php_flag $php_value\n";
-                    $php_fpm_extra_cfg .=  "$php_operator" . '[' . "$php_flag" . ']' . " = $php_value\n";
+                    # Allowlisted keys are emitted with the generator lines.
+                    # Appending them here would only add a second, losing line.
+                    if (!_fpm_php_allowlisted($php_flag)) {
+                        $php_fpm_extra_cfg .=  "$php_operator" . '[' . "$php_flag" . ']' . " = $php_value\n";
+                    }
                     &debug_msg("$php_operator $php_flag $php_value\n");
                 }
             }
         }
     }
+
+    # FPM pool only. Does not write CODB. DSO ($php_extra_cfg) and suPHP
+    # ($vsite_php_settings_writeoff_extra) stay on the previous path.
+    $fpm_php_loosen = _fpm_php_loosen(\@app_php_vars, $PHP_Vsite);
 
     ######################################## End vsite/php.d parsing stuff ##########################################
 
@@ -1357,6 +1345,146 @@ END
 ### Subroutines:
 #
 
+sub _php_d_parse_line {
+    my ($line) = @_;
+    return undef unless defined $line;
+    return undef if $line =~ /^\s*[#;]/;
+    return undef unless $line =~ /^\s*(php_(?:admin_)?(?:value|flag))\s+(\S+)\s+(.+?)\s*$/;
+    my ($op, $flag, $value) = ($1, $2, $3);
+    return undef unless $flag =~ /^[A-Za-z0-9_.]+$/;
+    $value =~ s/\s+[;#].*$//;
+    $value =~ s/^\s+|\s+$//g;
+    return undef if $value eq '' || $value =~ /[\r\n]/;
+    return join('|', $op, $flag, $value);
+}
+
+sub _fpm_php_allowlisted {
+    my ($key) = @_;
+    return 0 unless defined $key;
+    return ($key =~ /^(?:memory_limit|post_max_size|upload_max_filesize|max_execution_time|max_input_time|max_input_vars|allow_url_fopen|allow_url_include)$/) ? 1 : 0;
+}
+
+# Finite sizes only. Unlimited sentinels are handled by _php_unlimited.
+sub _php_bytes {
+    my ($value) = @_;
+    return undef unless defined $value;
+    $value =~ s/^\s+|\s+$//g;
+    return undef if $value eq '' || $value eq '-1';
+    return undef unless $value =~ /^(\d+)([KMGT]?)$/i;
+    my ($number, $unit) = ($1, uc($2));
+    my %multiplier = (
+        '' => 1,
+        K  => 1024,
+        M  => 1024 * 1024,
+        G  => 1024 * 1024 * 1024,
+        T  => 1024 * 1024 * 1024 * 1024,
+    );
+    return $number * $multiplier{$unit};
+}
+
+sub _php_unlimited {
+    my ($key, $value) = @_;
+    return 0 unless defined $key && defined $value;
+    $value =~ s/^\s+|\s+$//g;
+    return 1 if $key eq 'memory_limit' && $value eq '-1';
+    return 1 if $key eq 'max_execution_time' && $value eq '0';
+    return 1 if $key eq 'max_input_time' && ($value eq '0' || $value eq '-1');
+    return 1 if ($key eq 'post_max_size' || $key eq 'upload_max_filesize') && $value eq '0';
+    return 0;
+}
+
+sub _php_flag_on {
+    my ($value) = @_;
+    return 0 unless defined $value;
+    return ($value =~ /^(?:on|1|true|yes)$/i) ? 1 : 0;
+}
+
+# Highest php.d value per allowlisted key, and only when it loosens the
+# PHPVsite baseline. The returned hash is what the FPM pool emits instead
+# of the baseline. It is never written back to CODB.
+sub _fpm_php_loosen {
+    my ($records, $baseline) = @_;
+    my %numeric = map {; $_ => 1 } qw(memory_limit post_max_size upload_max_filesize max_execution_time max_input_time max_input_vars);
+    my %flag = map {; $_ => 1 } qw(allow_url_fopen allow_url_include);
+    my (%best_num, %best_flag);
+    $baseline ||= {};
+
+    foreach my $record (@{$records || []}) {
+        my ($op, $key, $val) = split(/\|/, $record, 3);
+        next unless defined $op && $op =~ /^php_(?:admin_)?(?:value|flag)$/;
+        next unless defined $key && defined $val && $val ne '';
+
+        if ($numeric{$key}) {
+            if (_php_unlimited($key, $val)) {
+                $best_num{$key} = { value => $val, unlim => 1 };
+                next;
+            }
+            my $bytes = _php_bytes($val);
+            next unless defined $bytes;
+            next if $key eq 'max_input_vars' && ($bytes <= 0 || $val !~ /^\d+$/);
+            next if $best_num{$key} && $best_num{$key}{unlim};
+            if (!$best_num{$key} || $bytes > $best_num{$key}{bytes}) {
+                $best_num{$key} = { bytes => $bytes, value => $val, unlim => 0 };
+            }
+        }
+        elsif ($flag{$key} && _php_flag_on($val)) {
+            $best_flag{$key} = 'On';
+        }
+    }
+
+    my %out;
+    foreach my $key (keys %best_num) {
+        my $base = defined $baseline->{$key} ? $baseline->{$key} : '';
+        $base =~ s/^\s+|\s+$//g;
+        next if _php_unlimited($key, $base);
+        if ($best_num{$key}{unlim}) {
+            $out{$key} = $best_num{$key}{value};
+            next;
+        }
+        my $base_bytes = _php_bytes($base);
+        if (!defined $base_bytes || $base eq '') {
+            $out{$key} = $best_num{$key}{value};
+            next;
+        }
+        if ($best_num{$key}{bytes} > $base_bytes) {
+            $out{$key} = $best_num{$key}{value};
+        }
+    }
+    foreach my $key (keys %best_flag) {
+        my $base = defined $baseline->{$key} ? $baseline->{$key} : '';
+        $base =~ s/^\s+|\s+$//g;
+        $out{$key} = 'On' if $base eq '' || $base =~ /^off$/i;
+    }
+
+    # A raised upload_max_filesize still fails when post_max_size is smaller.
+    # Only adjust post when php.d touched one of the two. Do not rewrite an
+    # untouched GUI pair.
+    if (exists $out{upload_max_filesize} || exists $out{post_max_size}) {
+        my $up = exists $out{upload_max_filesize} ? $out{upload_max_filesize} : $baseline->{upload_max_filesize};
+        my $post = exists $out{post_max_size} ? $out{post_max_size} : $baseline->{post_max_size};
+        if (_php_unlimited('upload_max_filesize', $up) && !_php_unlimited('post_max_size', $post)) {
+            $out{post_max_size} = $up;
+        }
+        else {
+            my ($up_b, $post_b) = (_php_bytes($up), _php_bytes($post));
+            if (defined $up_b && defined $post_b && $up_b > $post_b) {
+                $out{post_max_size} = $up;
+            }
+        }
+    }
+    return \%out;
+}
+
+sub _fpm_admin_line {
+    my ($kind, $key, $baseline) = @_;
+    my $value = $baseline;
+    if (ref($fpm_php_loosen) eq 'HASH' && exists $fpm_php_loosen->{$key}) {
+        $value = $fpm_php_loosen->{$key};
+    }
+    return '' if !defined $value || $value eq '';
+    return 'php_admin_' . $kind . '[' . $key . '] = ' . $value . "\n";
+}
+
 sub debug_msg {
     if ($DEBUG) {
         my $msg = shift;
@@ -1783,12 +1911,8 @@ sub handle_fpm_pools {
         if ($PHP_Vsite->{"register_globals"} ne "") {
             $pool_conf .= 'php_admin_flag[register_globals] = ' . $PHP_Vsite->{"register_globals"} . "\n"; 
         }
-        if ($PHP_Vsite->{"allow_url_fopen"} ne "") {
-            $pool_conf .= 'php_admin_flag[allow_url_fopen] = ' . $PHP_Vsite->{"allow_url_fopen"} . "\n"; 
-        }
-        if ($PHP_Vsite->{"allow_url_include"} ne "") {
-            $pool_conf .= 'php_admin_flag[allow_url_include] = ' . $PHP_Vsite->{"allow_url_include"} . "\n"; 
-        }
+        $pool_conf .= _fpm_admin_line('flag', 'allow_url_fopen', $PHP_Vsite->{"allow_url_fopen"});
+        $pool_conf .= _fpm_admin_line('flag', 'allow_url_include', $PHP_Vsite->{"allow_url_include"});
 
         if ($PHP_Vsite->{"open_basedir"} ne "") {
             # Make sure the per-Vsite PHP temp and session directories are
@@ -1811,24 +1935,14 @@ sub handle_fpm_pools {
         $pool_conf .= 'php_admin_value[sys_temp_dir] = ' . $vsite_php_tmp_dir . "\n";
         $pool_conf .= 'php_admin_value[upload_tmp_dir] = ' . $vsite_php_tmp_dir . "\n";
 
-        if ($PHP_Vsite->{"post_max_size"} ne "") {
-            $pool_conf .= 'php_admin_value[post_max_size] = ' . $PHP_Vsite->{"post_max_size"} . "\n"; 
+        foreach my $php_limit (qw(post_max_size upload_max_filesize max_execution_time max_input_time max_input_vars memory_limit)) {
+            $pool_conf .= _fpm_admin_line('value', $php_limit, $PHP_Vsite->{$php_limit});
         }
-        if ($PHP_Vsite->{"upload_max_filesize"} ne "") {
-            $pool_conf .= 'php_admin_value[upload_max_filesize] = ' . $PHP_Vsite->{"upload_max_filesize"} . "\n"; 
-        }
-        if ($PHP_Vsite->{"max_execution_time"} ne "") {
-            $pool_conf .= 'php_admin_value[max_execution_time] = ' . $PHP_Vsite->{"max_execution_time"} . "\n"; 
-        }
-        if ($PHP_Vsite->{"max_input_time"} ne "") {
-            $pool_conf .= 'php_admin_value[max_input_time] = ' . $PHP_Vsite->{"max_input_time"} . "\n"; 
-        }
-        if ($PHP_Vsite->{"max_input_vars"} ne "") {
-            $pool_conf .= 'php_admin_value[max_input_vars] = ' . $PHP_Vsite->{"max_input_vars"} . "\n"; 
-        }
-        if ($PHP_Vsite->{"memory_limit"} ne "") {
-            $pool_conf .= 'php_admin_value[memory_limit] = ' . $PHP_Vsite->{"memory_limit"} . "\n"; 
-            &debug_msg("Setting 'memory_limit' to $PHP_Vsite->{'memory_limit'} \n");
+        if ($PHP_Vsite->{"memory_limit"} ne "" || (ref($fpm_php_loosen) eq 'HASH' && exists $fpm_php_loosen->{'memory_limit'})) {
+            my $mem_effective = (ref($fpm_php_loosen) eq 'HASH' && exists $fpm_php_loosen->{'memory_limit'})
+                ? $fpm_php_loosen->{'memory_limit'}
+                : $PHP_Vsite->{"memory_limit"};
+            &debug_msg("Setting 'memory_limit' to $mem_effective \n");
         }
 
         # Email related:
@@ -1846,6 +1960,13 @@ sub handle_fpm_pools {
 
         # Add vsite/php.d/* include related extras:
         $pool_conf .= "; From $custom_php_include_dir/:\n";
+        if (ref($fpm_php_loosen) eq 'HASH' && scalar(keys %{$fpm_php_loosen})) {
+            my @loosen_notes = ();
+            foreach my $php_key (sort keys %{$fpm_php_loosen}) {
+                push @loosen_notes, $php_key . '=' . $fpm_php_loosen->{$php_key};
+            }
+            $pool_conf .= '; php.d loosened (CODB baseline unchanged): ' . join(', ', @loosen_notes) . "\n";
+        }
         $pool_conf .= $php_fpm_extra_cfg;
 
         # Edit the Pool config file or die!:

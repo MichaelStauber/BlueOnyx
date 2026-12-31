@@ -7,7 +7,7 @@ VENDORNAME='Team BlueOnyx'
 SERVICE=ddns
 
 VERSION=1.2.1
-RELEASE=2
+RELEASE=3
 
 # add a buildarch if desired
 BUILDARCH=noarch

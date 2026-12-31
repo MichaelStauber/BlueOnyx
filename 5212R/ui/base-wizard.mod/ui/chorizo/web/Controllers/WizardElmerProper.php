@@ -142,6 +142,14 @@ class WizardElmerProper extends BaseController {
             }
         }
 
+        // A finished box must not take another wizard POST. The redirect
+        // further down only skipped the form; this runs before that POST.
+        $licensed = $CI->cceClient->getObject('System', array('cce_nocache' => 'cce_nocache'));
+        if (is_array($licensed) && isset($licensed['isLicenseAccepted']) && ($licensed['isLicenseAccepted'] == '1')) {
+            header("Location: /gui");
+            exit;
+        }
+
         // Protect certain form fields read-only inside VPS's:
         if (is_file("/proc/user_beancounters")) { 
             $fieldprot = "r";

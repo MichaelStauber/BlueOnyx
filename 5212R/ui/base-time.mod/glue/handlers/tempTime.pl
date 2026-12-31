@@ -16,6 +16,12 @@ my $ntpAddress = $time_obj->{ntpAddress};
 my $epochTime = $time_obj->{epochTime};
 my $timeZone = $time_obj->{timeZone};
 
+if (defined($ntpAddress) && ($ntpAddress ne '') && !ntp_address_ok($ntpAddress)) {
+    $cce->baddata(0, 'ntpAddress', '[[base-time.ntpAddress_invalid]]');
+    $cce->bye('FAIL');
+    exit(1);
+}
+
 if (($timeZone) && ($epochTime)) {
     # Set Time, Timezone and NTP Server Address.
     # List-form exec: do not pass the values through a shell.
@@ -31,6 +37,20 @@ if (($timeZone) && ($epochTime)) {
 
 $cce->bye('SUCCESS');
 exit 0;
+
+sub ntp_address_ok {
+    my $addr = shift;
+    return 0 if !defined($addr) || $addr eq '';
+    require Socket;
+    if ($addr =~ /:/) {
+        return defined(Socket::inet_pton(Socket::AF_INET6(), $addr)) ? 1 : 0;
+    }
+    if ($addr =~ /\A[0-9.]+\z/) {
+        return defined(Socket::inet_pton(Socket::AF_INET(), $addr)) ? 1 : 0;
+    }
+    return 0 if length($addr) > 253;
+    return ($addr =~ /\A[0-9A-Za-z](?:[0-9A-Za-z\-]{0,61}[0-9A-Za-z])?(?:\.[0-9A-Za-z](?:[0-9A-Za-z\-]{0,61}[0-9A-Za-z])?)*\z/) ? 1 : 0;
+}
 
 # 
 # Copyright (c) 2008-2022 Michael Stauber, SOLARSPEED.NET

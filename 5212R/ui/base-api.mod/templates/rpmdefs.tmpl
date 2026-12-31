@@ -107,6 +107,13 @@ fi
 <end %POST-UNINSTALL>
 
 <begin $CHANGELOG>
+* Wed Dec 30 2026 Michael Stauber <mstauber@solarspeed.net> 2.0.1-7
+- Reject API login before authentication when the client IP is not
+  in api_access. An empty or invalid list denies the request.
+- Apply the GUI 2FA policy on API login. The admin account used by
+  external clients is exempt, because those clients cannot complete 2FA.
+- Refresh the logged-in session after authentication reaches SUCCESS.
+
 * Thu Nov 06 2026 Michael Stauber <mstauber@solarspeed.net> 2.0.1-6
 - sausalito-cced-api 1.1.0-7: isLocalClient for LOGIN/AUTH (AdmServ-safe).
 

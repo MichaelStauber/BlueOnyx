@@ -698,7 +698,10 @@ abstract class BaseController extends Controller
         $encryptedString = $encrypter->encrypt($string);
 
         // Store the encrypted string in cookie
-        setcookie("enc_as", base64_encode($encryptedString), 0, "/", "", false, true); // Last parameters are for security flags
+        $cookieValue = base64_encode($encryptedString);
+        setcookie("enc_as", $cookieValue, 0, "/", "", false, true);
+        // setcookie does not update $_COOKIE in this request.
+        $_COOKIE['enc_as'] = $cookieValue;
     }
 
     public function dec_as() {
@@ -1151,7 +1154,7 @@ abstract class BaseController extends Controller
                 'charset' => $this->BX_SESSION['charset'],
                 'Capabilities' => $this->UserCapabilities,
                 //'System' => $this->BX_System,
-                'isLoggedIn' => true
+                'isLoggedIn' => false
             ];
         }
 
@@ -1168,7 +1171,15 @@ abstract class BaseController extends Controller
             $data['gui_theme'] = $this->active_theme;
         }
 
-        $data['auth_stage'] = $this->getAUTH_STAGE();
+        if ($sessionId === '') {
+            $data['auth_stage'] = 'NONE';
+            $data['isLoggedIn'] = false;
+        }
+        else {
+            $stage = $this->getAUTH_STAGE();
+            $data['auth_stage'] = $stage;
+            $data['isLoggedIn'] = ($stage === 'SUCCESS');
+        }
 
         if (isset($this->BX_SESSION['loginUser']['gui_theme'])) {
             $this->BX_SESSION['loginUser']['gui_theme'] = 'elmer';
@@ -1182,6 +1193,7 @@ abstract class BaseController extends Controller
 
     public function logout() {
         bx_error_log("BaseController.logout(): Performing logout and destroying session data.");
+        $was_logged_in = session()->get('isLoggedIn');
         // Reset session data:
         $this->setUserLogged('');
         $this->setTwoFactorSetupRequiredState(false);
@@ -1190,9 +1202,10 @@ abstract class BaseController extends Controller
         $keksdose = array('sessionId', 'enc_as', 'enc_auth', 'enc_av', 'enc_iv', 'target_url', 'twofactor_setup_required');
         foreach ($keksdose as $keks) {
             setcookie("$keks", "", time() - 3600, "/");
+            unset($_COOKIE[$keks]);
         }
 
-        if (session()->get('isLoggedIn')) {
+        if ($was_logged_in) {
             // Destroy session as well:
             @session()->destroy();
             return true;

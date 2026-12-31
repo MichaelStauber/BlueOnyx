@@ -121,6 +121,12 @@ fi
 <end %POST-UNINSTALL>
 
 <begin $CHANGELOG>
+* Wed Dec 30 2026 Michael Stauber <mstauber@solarspeed.net> 2.5.6-9
+- Quote the username passed to gauth_check.sh.
+- GUI 2FA policy for ADMINS and PRIVILEGED reads the user record
+  instead of getAllowed(). adminUser in capLevels alone is not treated
+  as a full administrator; systemAdministrator still means full admin.
+- Refresh the logged-in session after authentication reaches SUCCESS.
 
 * Wed Oct 28 2026 Michael Stauber <mstauber@solarspeed.net> 2.5.6-8
 - Login::redirect()/login(): restore isLicenseAccepted gate. Route 'gui' is

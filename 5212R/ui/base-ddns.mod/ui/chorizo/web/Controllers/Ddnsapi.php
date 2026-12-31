@@ -38,6 +38,27 @@ class Ddnsapi extends BaseController {
         $get_form_data = $this->request->getGet();
 
         //
+        //--- DDNS off: do not try passwords. The flag is ruleAll so this
+        //    read works before auth. Unreadable means off (fail closed).
+        //
+        if ((isset($get_form_data['pw'])) && (isset($get_form_data['un']))
+            && ($get_form_data['un'] != '') && ($get_form_data['pw'] != '')) {
+            $sysForDdns = $CI->cceClient->getObject('System', array('cce_nocache' => 'cce_nocache'));
+            $ddnsGate = array();
+            if (is_array($sysForDdns) && isset($sysForDdns['OID'])) {
+                $ddnsGate = $CI->cceClient->get($sysForDdns['OID'], 'DDNS');
+            }
+            if (!is_array($ddnsGate) || !isset($ddnsGate['ddns_enabled']) || ($ddnsGate['ddns_enabled'] != '1')) {
+                Log403Error('/gui/Forbidden403');
+            }
+            $invalid_login_check_result = $CI->check_invalid_login();
+            if (!empty($invalid_login_check_result['ERROR'])) {
+                $CI->add_invalid_login();
+                return redirect()->to(base_url('login_denied'));
+            }
+        }
+
+        //
         //--- Handle GET requests:
         //
 
@@ -69,6 +90,10 @@ class Ddnsapi extends BaseController {
                     $CI->serverScriptHelper = new ServerScriptHelper($sessionId, $get_form_data['un']);
                     $CI->setSSH($CI->serverScriptHelper);
                     $CI->cceClient = $CI->serverScriptHelper->getCceClient();
+                    $CI->remove_invalid_login();
+                }
+                elseif (($get_form_data['un'] != '') && ($get_form_data['pw'] != '')) {
+                    $CI->add_invalid_login();
                 }
             }
         }

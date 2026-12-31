@@ -51,7 +51,7 @@ if ($BUILD eq "1") {
     my $ntpAddress = $time_obj->{ntpAddress};
     if ($ntpAddress) {
         # ntp server defined
-        if (!Sauce::Validators::netaddr($ntpAddress)) {
+        if (!ntp_address_ok($ntpAddress)) {
             &debug_msg("Error: base-time.ntpAddress_invalid\n");
             $cce->baddata(0, 'ntpAddress', "[[base-time.ntpAddress_invalid]]");
             $cce->bye('FAIL');
@@ -81,7 +81,7 @@ else {
     my $ntpAddress = $time_obj->{ntpAddress};
     if ($ntpAddress) {
         # ntp server defined
-        if (!Sauce::Validators::netaddr($ntpAddress)) {
+        if (!ntp_address_ok($ntpAddress)) {
             &debug_msg("Error: base-time.ntpAddress_invalid\n");
             $cce->baddata(0, 'ntpAddress', "[[base-time.ntpAddress_invalid]]");
             $cce->bye('FAIL');
@@ -122,6 +122,20 @@ exit 0;
 #
 ### Subroutines:
 #
+
+sub ntp_address_ok {
+    my $addr = shift;
+    return 0 if !defined($addr) || $addr eq '';
+    require Socket;
+    if ($addr =~ /:/) {
+        return defined(Socket::inet_pton(Socket::AF_INET6(), $addr)) ? 1 : 0;
+    }
+    if ($addr =~ /\A[0-9.]+\z/) {
+        return defined(Socket::inet_pton(Socket::AF_INET(), $addr)) ? 1 : 0;
+    }
+    return 0 if length($addr) > 253;
+    return ($addr =~ /\A[0-9A-Za-z](?:[0-9A-Za-z\-]{0,61}[0-9A-Za-z])?(?:\.[0-9A-Za-z](?:[0-9A-Za-z\-]{0,61}[0-9A-Za-z])?)*\z/) ? 1 : 0;
+}
 
 sub update_ntp_conf {
     my ($fin, $fout, $ntpAddress) = @_;

@@ -235,6 +235,11 @@ fi
 <end %POST-UNINSTALL>
 
 <begin $CHANGELOG>
+* Wed Dec 30 2026 Michael Stauber <mstauber@solarspeed.net> 5.2-64
+- isLoggedIn is set only after authentication reaches SUCCESS.
+- The auth-stage cookie is visible to the same request that sets it.
+- Logout destroys the session again.
+
 * Sun Dec 20 2026 Michael Stauber <mstauber@solarspeed.net> 5.2-63
 - Elmer no longer replaces a CCE error with "CCE Error: N - OID: 0". The handler message is shown.
 - CCE errors with an empty message are not returned and do not count as form errors. Errors that still have a message still block the save.

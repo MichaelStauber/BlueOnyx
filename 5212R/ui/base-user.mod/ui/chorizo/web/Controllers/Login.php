@@ -361,7 +361,7 @@ class Login extends BaseController {
     private function hasLegacy2FA($username) {
         $CI =& get_instance();
         $output = '';
-        $ret = $CI->serverScriptHelper->shell("/usr/sausalito/sbin/gauth_check.sh " . $username, $output, 'root', $CI->getBX_SESSION()['sessionId']);
+        $ret = $CI->serverScriptHelper->shell("/usr/sausalito/sbin/gauth_check.sh " . escapeshellarg($username), $output, 'root', $CI->getBX_SESSION()['sessionId']);
         return ($ret === 0);
     }
 
@@ -387,10 +387,11 @@ class Login extends BaseController {
             }
             else {
                 $capLevels = isset($user['capLevels']) ? array_filter(explode('&', $user['capLevels'])) : array();
-                if (($policy === 'ADMINS') && (($user['name'] === 'admin') || in_array('adminUser', $capLevels))) {
+                $isAdmin = (!empty($user['systemAdministrator']) && ($user['systemAdministrator'] != '0'));
+                if (($policy === 'ADMINS') && $isAdmin) {
                     $serverRequired = true;
                 }
-                if (($policy === 'PRIVILEGED') && (($user['name'] === 'admin') || in_array('adminUser', $capLevels) || in_array('siteAdmin', $capLevels))) {
+                if (($policy === 'PRIVILEGED') && ($isAdmin || in_array('siteAdmin', $capLevels))) {
                     $serverRequired = true;
                 }
             }
@@ -835,17 +836,25 @@ class Login extends BaseController {
                         // Who needs to use 2FA:
                         $CI->setAUTH_STAGE('PWDAUTH');
                         $need_to_run_2FA_check = 0;
+                        $policyUser = (isset($BX_SESSION['loginUser']) && is_array($BX_SESSION['loginUser'])) ? $BX_SESSION['loginUser'] : array();
+                        $capLevels = array();
+                        if (isset($policyUser['capLevels']) && ($policyUser['capLevels'] !== '')) {
+                            $capLevels = array_filter(explode('&', $policyUser['capLevels']));
+                        }
+                        $isAdmin = ((isset($policyUser['name']) && ($policyUser['name'] === 'admin'))
+                            || (!empty($policyUser['systemAdministrator']) && ($policyUser['systemAdministrator'] != '0')));
+                        $isPrivileged = ($isAdmin || in_array('siteAdmin', $capLevels));
                         if ($system['gui_2fa_users'] === 'ALL') {
                             // EVERYBODY!
                             $need_to_run_2FA_check = 1;
                             $priv_group = 'ALL';
                         }
-                        elseif (($system['gui_2fa_users'] === 'ADMINS') && (($CI->getAllowed('systemAdministrator')) || ($CI->getAllowed('adminUser')))) {
+                        elseif (($system['gui_2fa_users'] === 'ADMINS') && $isAdmin) {
                             // All special admin accounts:
                             $need_to_run_2FA_check = 1;
                             $priv_group = 'ADMINS';
                         }
-                        elseif (($system['gui_2fa_users'] === 'PRIVILEGED') && (($CI->getAllowed('systemAdministrator')) || ($CI->getAllowed('adminUser')) || ($CI->getAllowed('siteAdmin')))) {
+                        elseif (($system['gui_2fa_users'] === 'PRIVILEGED') && $isPrivileged) {
                             // Admins and siteAdmins:
                             $need_to_run_2FA_check = 1;
                             $priv_group = 'PRIVILEGED';
@@ -905,6 +914,7 @@ class Login extends BaseController {
                 setcookie("gui_theme", $gui_theme, "0", "/");
                 $CI->setBX_SESSION_GuiTheme($gui_theme);
                 $CI->setAUTH_STAGE('SUCCESS');
+                $CI->setUserLogged($BX_SESSION['sessionId']);
                 $BX_SESSION = $CI->getBX_SESSION();
 
                 if ($this->isGuiTwoFactorRequired($BX_SESSION['loginUser']) && !$this->hasModern2FA($BX_SESSION['loginName']) && !$this->hasLegacy2FA($BX_SESSION['loginName'])) {

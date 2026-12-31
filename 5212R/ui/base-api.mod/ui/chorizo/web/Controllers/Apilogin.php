@@ -138,6 +138,12 @@ class Apilogin extends BaseController {
             exit;
         }
 
+        if (!$this->apiAccessAllowsIp($API, isset($_SERVER['REMOTE_ADDR']) ? $_SERVER['REMOTE_ADDR'] : '')) {
+            error_log("APILOGIN DENIED BY api_access FROM: " . (isset($_SERVER['REMOTE_ADDR']) ? $_SERVER['REMOTE_ADDR'] : ''));
+            delete_cookie("sessionId");
+            Log403Error("/gui/Forbidden403");
+        }
+
         if ((!isset($form_data['username_field'])) || (!isset($form_data['password_field']))) {
             // No login data posted. Redirect to /login instead:
             error_log("FAILED API POST ACCESS: " . json_encode($form_data) . " - IP address: " . $userip);
@@ -214,7 +220,20 @@ class Apilogin extends BaseController {
         // Set theme preference:
         setcookie("gui_theme", $gui_theme, "0", "/");
         $CI->setBX_SESSION_GuiTheme($gui_theme);
+        $systemNow = $CI->cceClient->getObject('System', array('cce_nocache' => 'cce_nocache'));
+        $twoFA = $this->apilogin2FAAction($systemNow, $BX_SESSION['loginUser']);
+        if ($twoFA === 'challenge') {
+            bx_error_log("Apilogin.php: password accepted, 2FA still required");
+            return redirect()->to(base_url('login') . '?auth_check=2FA');
+        }
+        if ($twoFA === 'setup') {
+            bx_error_log("Apilogin.php: 2FA required but not configured");
+            $CI->setTwoFactorSetupRequiredState(true);
+            return redirect()->to('/user/personalTwoFactor');
+        }
+        $CI->setTwoFactorSetupRequiredState(false);
         $CI->setAUTH_STAGE('SUCCESS');
+        $CI->setUserLogged($BX_SESSION['sessionId']);
         $BX_SESSION = $CI->getBX_SESSION();
 
         if (isset($form_data['redirect_target'])) {
@@ -226,6 +245,138 @@ class Apilogin extends BaseController {
 
         bx_error_log("Login.php: Final redirect to: " . $redirect_target);
         return redirect()->to(base_url() . $redirect_target);
+    }
+
+    // Same shape as cced-api isTokenAllowed: empty api_access denies.
+    private function apiAccessAllowsIp($API, $ip) {
+        if (!is_array($API) || !isset($API['api_access']) || ($API['api_access'] === '')) {
+            return false;
+        }
+        if (is_array($API['api_access'])) {
+            $list = $API['api_access'];
+        }
+        else {
+            $list = $this->cceClient->scalar_to_array($API['api_access']);
+        }
+        if (!is_array($list) || (count($list) === 0)) {
+            return false;
+        }
+        foreach ($list as $cidr) {
+            if ($this->ipInCidr($ip, $cidr)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private function ipInCidr($ip, $cidr) {
+        $cidr = trim((string) $cidr);
+        $ipBin = @inet_pton($ip);
+        if (($ipBin === false) || ($cidr === '')) {
+            return false;
+        }
+        if (strpos($cidr, '/') === false) {
+            $other = @inet_pton($cidr);
+            return (($other !== false) && ($other === $ipBin));
+        }
+        $parts = explode('/', $cidr, 2);
+        $netBin = @inet_pton($parts[0]);
+        if (!isset($parts[1]) || !preg_match('/\A[0-9]{1,3}\z/', $parts[1])) {
+            return false;
+        }
+        $bits = (int) $parts[1];
+        if (($netBin === false) || (strlen($netBin) !== strlen($ipBin))) {
+            return false;
+        }
+        $max = strlen($ipBin) * 8;
+        if (($bits < 0) || ($bits > $max)) {
+            return false;
+        }
+        $full = intdiv($bits, 8);
+        if (($full > 0) && (substr($ipBin, 0, $full) !== substr($netBin, 0, $full))) {
+            return false;
+        }
+        $rem = $bits % 8;
+        if ($rem === 0) {
+            return true;
+        }
+        $mask = (0xff << (8 - $rem)) & 0xff;
+        return ((ord($ipBin[$full]) & $mask) === (ord($netBin[$full]) & $mask));
+    }
+
+    // No getAllowed(): that redirects when auth_stage is not finished.
+    // Policy uses the User fields. Challenge only if a secret exists.
+    // Otherwise the setup page, same as Login.php around line 910.
+    private function apilogin2FAAction($system, $user) {
+        if (!is_array($user) || !isset($user['name'])) {
+            return '';
+        }
+        if ($user['name'] === 'admin') {
+            return '';
+        }
+        $policyHit = $this->serverPolicyRequires2FA($system, $user);
+        $requires = ($policyHit || $this->siteRequires2FA($user));
+        $has = ($this->hasModern2FA($user['name']) || $this->hasLegacy2FA($user['name']));
+        if ($requires && $has) {
+            return 'challenge';
+        }
+        if ($requires && !$has) {
+            return 'setup';
+        }
+        return '';
+    }
+
+    private function serverPolicyRequires2FA($system, $user) {
+        if (!is_array($system) || !isset($system['gui_2fa']) || ($system['gui_2fa'] !== '1')) {
+            return false;
+        }
+        $policy = isset($system['gui_2fa_users']) ? $system['gui_2fa_users'] : 'ALL';
+        if ($policy === 'ALL') {
+            return true;
+        }
+        $capLevels = array();
+        if (isset($user['capLevels']) && ($user['capLevels'] !== '')) {
+            $capLevels = array_filter(explode('&', $user['capLevels']));
+        }
+        $isAdmin = (($user['name'] === 'admin')
+            || (!empty($user['systemAdministrator']) && ($user['systemAdministrator'] != '0')));
+        if ($policy === 'ADMINS') {
+            return $isAdmin;
+        }
+        if ($policy === 'PRIVILEGED') {
+            return ($isAdmin || in_array('siteAdmin', $capLevels));
+        }
+        return false;
+    }
+
+    private function siteRequires2FA($user) {
+        if (empty($user['site'])) {
+            return false;
+        }
+        $siteShell = $this->cceClient->getObject('Vsite', array('name' => $user['site']), 'Shell');
+        return ($siteShell && isset($siteShell['GoogleAuthentication']) && ($siteShell['GoogleAuthentication'] === '1'));
+    }
+
+    private function hasModern2FA($username) {
+        $user = $this->cceClient->getObject('User', array('name' => $username));
+        if (!$user || !isset($user['OID'])) {
+            return false;
+        }
+        $tfa = $this->cceClient->get($user['OID'], 'TwoFactorAuth');
+        if (!$tfa || !isset($tfa['enabled']) || ($tfa['enabled'] != '1')) {
+            return false;
+        }
+        if (!isset($tfa['secret_encrypted']) || ($tfa['secret_encrypted'] === '')) {
+            return false;
+        }
+        return true;
+    }
+
+    private function hasLegacy2FA($username) {
+        $CI =& get_instance();
+        $output = '';
+        $ret = $CI->serverScriptHelper->shell("/usr/sausalito/sbin/gauth_check.sh " . escapeshellarg($username), $output, 'root', $CI->getBX_SESSION()['sessionId']);
+        return ($ret === 0);
     }
 }
 

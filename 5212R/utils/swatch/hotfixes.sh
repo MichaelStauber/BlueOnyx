@@ -102,6 +102,7 @@ if [ -f /var/log/gui-debug.log ];then
     if [ $CAPOWNER -eq 0 ];then
         chown admserv:admserv /var/log/gui-debug.log
     fi
+    chmod 0600 /var/log/gui-debug.log
 fi
 
 # The CD-Installer of BlueOnyx brings /usr/bin/fix-httpd-log-dir aboard, but
@@ -360,6 +361,7 @@ fi
 
 if [ -f /var/log/gui-debug.log ];then
   chown admserv:admserv /var/log/gui-debug.log
+  chmod 0600 /var/log/gui-debug.log
 fi
 
 # Create and/or fix Login page brute force registry file:

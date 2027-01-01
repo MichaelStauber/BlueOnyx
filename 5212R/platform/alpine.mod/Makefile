@@ -7,7 +7,7 @@ VENDORNAME='Project BlueOnyx'
 SERVICE=alpine
 
 VERSION=5.2
-RELEASE=65
+RELEASE=66
 
 # add a buildarch if desired
 BUILDARCH=noarch

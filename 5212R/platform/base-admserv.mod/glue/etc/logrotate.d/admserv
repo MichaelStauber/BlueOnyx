@@ -40,6 +40,7 @@
     prerotate
 	touch /var/log/gui-debug.log 2> /dev/null || true
 	chown admserv:admserv /var/log/gui-debug.log
+	chmod 0600 /var/log/gui-debug.log
     endscript
     rotate 366
     compress
@@ -48,6 +49,7 @@
     postrotate
 	touch /var/log/gui-debug.log 2> /dev/null || true
 	chown admserv:admserv /var/log/gui-debug.log
+	chmod 0600 /var/log/gui-debug.log
     endscript
 
 }

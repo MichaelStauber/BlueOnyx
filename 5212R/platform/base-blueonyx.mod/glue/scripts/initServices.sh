@@ -272,6 +272,7 @@ fi
 
 if [ -f /var/log/gui-debug.log ];then
   chown admserv:admserv /var/log/gui-debug.log
+  chmod 0600 /var/log/gui-debug.log
 fi
 
 ### Firstboot setup:

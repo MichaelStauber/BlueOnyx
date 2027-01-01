@@ -61,6 +61,10 @@ class ServerScriptHelper {
     var $i18n;
     var $loginName;
     var $sessionId;
+    // TRUE only after the constructor's authkey() succeeded for this
+    // loginName/sessionId pair. shell()/popen()/fork() must not run
+    // otherwise. Not touched by the no-auth pages - they never call them.
+    var $authOK = FALSE;
     var $loginUser;
     var $isMonterey;
 
@@ -186,6 +190,10 @@ class ServerScriptHelper {
 
                     // Only authkey() if we have credentials:
                     $auth_attempt = $this->cceClient->authkey($this->loginName, $this->sessionId);
+
+                    if ($auth_attempt) {
+                        $this->authOK = TRUE;
+                    }
 
                     if (!$auth_attempt) {
                         $CI =& get_instance();
@@ -394,11 +402,14 @@ class ServerScriptHelper {
     //  logged in user if not specified
     // returns: a file handle to be read from
     function popen($cmd, $mode = "r", $runas = "") {
-        if (!isset($sessionId)) {
-            $CI =& get_instance();
-            $BX_SESSION = $CI->getBX_SESSION();
-            $sessionId = $BX_SESSION['sessionId'];
+        // Refuse before ccewrap is started: only the constructor-verified
+        // session id is used. Previously this read BX_SESSION again on every
+        // call, which could differ from what the constructor authenticated.
+        if (($this->authOK !== TRUE) || ($this->loginName == '') || ($this->sessionId == '') || ($this->sessionId === '000000000000000000000000000000000000000000000000000000000000000')) {
+            $this->_shell_audit("popen", $cmd, $runas, -1, "none");
+            return FALSE;
         }
+        $sessionId = $this->sessionId;
         $product = $this->getProductCode();
         $this->isMonterey = preg_match("/35[0-9][0-9]R/", $product);
 
@@ -412,15 +423,95 @@ class ServerScriptHelper {
 
         if ($this->isMonterey) {
             $handle = popen("$cmd", $mode);
+            $this->_shell_audit("popen", $cmd, $runas, ($handle ? 0 : -2), "self");
         }
         else {
             $handle = popen("/usr/sausalito/bin/ccewrap $cmd", $mode);
+            $this->_shell_audit("popen", $cmd, $runas, ($handle ? 0 : -2), "self");
         }
         putenv("CCE_SESSIONID=");
         putenv("CCE_USERNAME=");
         putenv('CCE_REQUESTUSER=');
 
         return $handle;
+    }
+
+    // description: write one audit line for every shell()/popen()/fork() attempt
+    // param: kind: "shell", "popen" or "fork"
+    // param: cmd: the command line as it would be handed to ccewrap
+    // param: runas: the requested user (may be empty)
+    // param: ret: ccewrap exit code (0 = success, -1 = refused before start)
+    // param: sessionUsed: "self" (the constructor-verified one), "none"
+    // Only the program name is logged for successful runs without shell
+    // metacharacters - many callers pass passwords or file contents. The full
+    // command line goes to the log only when metacharacters are present
+    // (possible injection) or the start was refused.
+    // The session id is logged trimmed and hashed, never in clear text.
+    function _shell_audit($kind, $cmd, $runas, $ret, $sessionUsed) {
+        // fork() appends this background plumbing to $cmd before calling
+        // shell(). It is our own redirection, not attacker input, so it is
+        // removed before the metacharacter test. Everything else in $cmd
+        // still counts.
+        $plumbing = ' >/dev/null 2>&1 < /dev/null &';
+        $test = (substr($cmd, -strlen($plumbing)) === $plumbing)
+            ? substr($cmd, 0, -strlen($plumbing)) : $cmd;
+        $prog = strtok($test, " ");
+        $hasMeta = (bool)preg_match('/[|;&`<>$~\n]/', $test);
+        $sid = '';
+        if (($this->sessionId != '') && ($this->sessionId !== '000000000000000000000000000000000000000000000000000000000000000')) {
+            $sid = substr(sha1($this->sessionId), 0, 8);
+        }
+        $msg = "ServerScriptHelper::" . $kind . " "
+            . ($ret === 0 ? "OK" : "FAILED")
+            . " user=" . $this->loginName
+            . " session=" . ($sid === '' ? "(none)" : $sid)
+            . " sessionUsed=" . $sessionUsed
+            . " runas=" . $runas
+            . " ret=" . $ret
+            . " prog=" . $prog;
+        if ($ret === 51) {
+            $msg .= " (exit 51: validateCommand or setuid, see ccewrap log)";
+        }
+        if (($ret !== 0) || $hasMeta) {
+            $msg .= " cmd=" . $this->_shell_audit_mask($cmd);
+        }
+        if (function_exists('bx_error_log')) {
+            bx_error_log($msg);
+        }
+        else {
+            error_log($msg);
+        }
+    }
+
+    // description: mask secrets in a command line before it is logged
+    // param: cmd: the command line as it would be handed to ccewrap
+    // return: command line with secret values replaced by <redacted>
+    // Callers hand passwords, API tokens and TOTP provisioning URLs to shell()
+    // (passwd, htpasswd, qrencode -o ... otpauth://totp/...?secret=...).
+    // The full line is only logged on failure or metacharacters, and then it
+    // must not carry those values into a world-readable log file.
+    function _shell_audit_mask($cmd) {
+        $masked = $cmd;
+        // otpauth://totp/...?secret=XXXX&issuer=... -> secret=<redacted>
+        $masked = preg_replace('/(otpauth:\/\/[^\s\'"]*?[?&]secret=)[^\s\'"]*/', '$1<redacted>', $masked);
+        // any other secret=/password=/passwd=/token=/api_key= value
+        $masked = preg_replace('/((?:secret|password|passwd|pass|token|api_key|apikey|auth_key|encryption_key)=)[^\s\'"]*/i', '$1<redacted>', $masked);
+        // single-quoted arguments that look like a credential: long base64 or
+        // hex blobs, and the password argument of htpasswd/passwd style calls
+        // that follow a username.
+        $masked = preg_replace_callback(
+            "/'(?:[A-Za-z0-9+\/=]{20,}|[0-9a-fA-F]{16,})'/",
+            function ($m) {
+                return "'<redacted>'";
+            },
+            $masked
+        );
+        // last argument of password-setting tools, but never a plain path
+        if (preg_match('/(?:^|\/)(?:htpasswd|passwd|chpasswd)\b/', $masked)
+            && preg_match('/\s+(?!\/)(\S+)$/', $masked)) {
+            $masked = preg_replace('/\s+(?!\/)(\S+)$/', ' <redacted>', $masked);
+        }
+        return $masked;
     }
 
     // description: allows one to execute a program as
@@ -433,11 +524,15 @@ class ServerScriptHelper {
     // returns: 0 an success, errno on error
     function shell($cmd, &$output, $runas="", $sessionId="") {
         $CI =& get_instance();
-        if ((!isset($sessionId)) || ($sessionId == "")) {
-            $CI =& get_instance();
-            $BX_SESSION = $CI->getBX_SESSION();
-            $sessionId = $BX_SESSION['sessionId'];
+        // Refuse before ccewrap is started: the constructor must have
+        // authenticated this loginName/sessionId pair, and a session id must
+        // be present. A caller-supplied different id is discarded - only the
+        // constructor-verified $this->sessionId is handed to ccewrap.
+        if (($this->authOK !== TRUE) || ($this->loginName == '') || ($this->sessionId == '') || ($this->sessionId === '000000000000000000000000000000000000000000000000000000000000000')) {
+            $this->_shell_audit("shell", $cmd, $runas, -1, "none");
+            return -1;
         }
+        $sessionId = $this->sessionId;
         $product = $this->getProductCode();
         $this->isMonterey = preg_match("/35[0-9][0-9]R/", $product);
 
@@ -453,9 +548,11 @@ class ServerScriptHelper {
 
         if ($this->isMonterey) {
             exec("$cmd", $array, $ret);
+            $this->_shell_audit("shell", $cmd, $runas, $ret, "self");
         }
         else {
             exec("/usr/sausalito/bin/ccewrap $cmd", $array, $ret);
+            $this->_shell_audit("shell", $cmd, $runas, $ret, "self");
         }
 
         // prepare return
@@ -504,7 +601,17 @@ class ServerScriptHelper {
     //   logged in user
     // returns: 0 an success, errno on error
     function fork($cmd, $runas = "") {
-        $this->shell("$cmd >/dev/null 2>&1 < /dev/null &", $out, $runas);
+        // shell() applies the authOK/session gate and writes its own audit
+        // line. The extra fork line is written only after shell() returned,
+        // so a refused or failed start is logged with its real return code.
+        // The appended redirection is stripped in _shell_audit() before the
+        // metacharacter test.
+        if (($this->authOK !== TRUE) || ($this->loginName == '') || ($this->sessionId == '') || ($this->sessionId === '000000000000000000000000000000000000000000000000000000000000000')) {
+            $this->_shell_audit("fork", $cmd, $runas, -1, "none");
+            return;
+        }
+        $ret = $this->shell($cmd . ' >/dev/null 2>&1 < /dev/null &', $out, $runas);
+        $this->_shell_audit("fork", $cmd, $runas, $ret, "self");
     }
 
     // descriptions: get an array of access rights

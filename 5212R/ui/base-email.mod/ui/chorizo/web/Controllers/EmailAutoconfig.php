@@ -17,6 +17,7 @@ class EmailAutoconfig extends BaseController {
      *  - /.well-known/autoconfig/mail/config-v1.1.xml
      */
     public function thunderbird() {
+        $this->limitRequests('autoconfig', 20, 60);
         $host = $this->getHost();
         $email = $this->getEmailFromRequest();
 
@@ -105,6 +106,7 @@ class EmailAutoconfig extends BaseController {
      * Supports GET (debug) and POST (real clients).
      */
     public function autodiscover() {
+        $this->limitRequests('autodiscover', 20, 60);
         $host = $this->getHost();
 
         // Outlook usually POSTs an XML body. We'll accept email from:
@@ -251,6 +253,7 @@ class EmailAutoconfig extends BaseController {
      *  Won't help us as it requires ActiveSync or Z-Push, which we don't have.
      */
     public function autodiscoverJson(string $emailPath = '') {
+        $this->limitRequests('autodiscover', 20, 60);
         $email = strtolower(trim($emailPath));
 
         // If someone hits it without path email, optionally fall back:
@@ -258,9 +261,7 @@ class EmailAutoconfig extends BaseController {
             $email = strtolower(trim((string)$this->request->getGet('Email')));
         }
 
-        $uri = $this->request->getUri();
-        $seg6 = (string) $uri->getSegment(7); // email is segment 6 here
-        $email = strtolower(trim($seg6));
+        $CI =& get_instance();
 
         if ($email === '' || !preg_match('/^[^@\s]+@[^@\s]+\.[^@\s]+$/', $email)) {
 

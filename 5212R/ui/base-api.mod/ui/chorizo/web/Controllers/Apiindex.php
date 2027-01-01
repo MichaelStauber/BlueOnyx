@@ -60,6 +60,7 @@ class Apiindex extends BaseController {
     }
 
     public function index() {
+        $this->limitRequests('api', 60, 60);
 
         helper(['bxapi']);
 

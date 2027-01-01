@@ -94,6 +94,11 @@ class WizardElmerProper extends BaseController {
 
             bx_error_log("Wizard.index(): No cookie 'gui_theme' yet. Setting it and redirecting.");
 
+            $themePeek = $CI->cceClient->getObject('System', array('cce_nocache' => 'cce_nocache'));
+            if (is_array($themePeek) && isset($themePeek['isLicenseAccepted']) && ($themePeek['isLicenseAccepted'] == '1')) {
+                $this->limitRequests('wizard', 30, 60);
+            }
+
             header("Location: $currentUrl");
             exit;
 
@@ -112,6 +117,16 @@ class WizardElmerProper extends BaseController {
         // If factory admin is not there yet, wait instead of /login.
 
         if ($BX_SESSION['sessionId'] == "") {
+
+            // Finished box: do not try the factory password on every hit.
+            // The limit has to be here. The redirect below used to run
+            // before limitRequests(), so a flood never reached it.
+            $early = $CI->cceClient->getObject('System', array('cce_nocache' => 'cce_nocache'));
+            if (is_array($early) && isset($early['isLicenseAccepted']) && ($early['isLicenseAccepted'] == '1')) {
+                $this->limitRequests('wizard', 30, 60);
+                header("Location: /login?action=wizard");
+                exit;
+            }
 
             //
             //--- Try default login details:
@@ -146,6 +161,7 @@ class WizardElmerProper extends BaseController {
         // further down only skipped the form; this runs before that POST.
         $licensed = $CI->cceClient->getObject('System', array('cce_nocache' => 'cce_nocache'));
         if (is_array($licensed) && isset($licensed['isLicenseAccepted']) && ($licensed['isLicenseAccepted'] == '1')) {
+            $this->limitRequests('wizard', 30, 60);
             header("Location: /gui");
             exit;
         }

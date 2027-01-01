@@ -1716,6 +1716,48 @@ abstract class BaseController extends Controller
         write_file($login_logfile, $invalids_out);
     }
 
+    // Per-endpoint request limit. Separate from the failed-login counter:
+    // a 200 or a redirect is not a failed login, but it can still be hammered.
+    // Cache trouble fails open. Over the limit, this exits with 429.
+    public function limitRequests($bucket, $limit = 20, $seconds = 60) {
+        $ip = isset($_SERVER['REMOTE_ADDR']) ? $_SERVER['REMOTE_ADDR'] : '0';
+        $key = preg_replace('/[^A-Za-z0-9_.:-]/', '_', $bucket . '_' . $ip);
+
+        // The Throttler does read-modify-write on the file cache without a
+        // lock: parallel workers all see the same bucket and overwrite each
+        // other. Serialize the check with an exclusive lock per bucket.
+        $lock = @fopen(WRITEPATH . 'cache/.throttle_' . $key . '.lock', 'c');
+        if ($lock !== false) {
+            if (!@flock($lock, LOCK_EX)) {
+                @fclose($lock);
+                return false;
+            }
+        }
+
+        try {
+            $throttler = service('throttler');
+            $allowed = $throttler->check($key, (int) $limit, (int) $seconds);
+            $retry = $throttler->getTokenTime();
+        }
+        catch (\Throwable $e) {
+            $allowed = true;
+        }
+        finally {
+            if ($lock !== false) {
+                @flock($lock, LOCK_UN);
+                @fclose($lock);
+            }
+        }
+        if ($allowed) {
+            return false;
+        }
+        header('HTTP/1.1 429 Too Many Requests');
+        header('Retry-After: ' . max(1, (int) $retry));
+        header('Content-Type: text/plain; charset=UTF-8');
+        echo "Too Many Requests\n";
+        exit;
+    }
+
     public function check_invalid_login() {
 
         $invalid_login_check_result = array('ERROR' => FALSE, 'ERROR_MESSAGE' => '');

@@ -1,8 +1,8 @@
 
 Name: sendmailanalyzer
 Epoch: 0
-Version: 9.0
-Release: 10%{?dist}
+Version: XXX_VERSION_XXX
+Release: XXX_RELEASE_XXX%{?dist}
 Summary: Sendmail/Postfix log analyser with graphical reports, modified for BlueOnyx 520XR.
 
 Group: System Environment/Daemons
@@ -116,6 +116,7 @@ install -Dpm 0644 start_scripts/sendmailanalyzer.service %{buildroot}/usr/lib/sy
 install -Dpm 0755 sa_to_php.pl %{buildroot}/var/lib/sendmailanalyzer/sa_to_php.pl
 install -Dpm 0755 sa_to_php.pl %{buildroot}/home/.sendmailanalyzer/sa_to_php.pl
 install -D -m 0644 sa_to_php.xml %{buildroot}/etc/ccewrap.d/sa_to_php.xml
+
 
 %clean
 rm -rf %{buildroot}

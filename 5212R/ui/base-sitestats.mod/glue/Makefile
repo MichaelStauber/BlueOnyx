@@ -29,3 +29,13 @@ install_admserv_conf:
 	mkdir -p $(PREFIX)/etc/admserv/conf.d
 	install -m 0644 ./etc/admserv/conf.d/goaccess-admserv.conf \
 		$(PREFIX)/etc/admserv/conf.d/goaccess-admserv.conf
+	install -m 0644 ./etc/admserv/conf.d/monitorix-admserv.conf \
+		$(PREFIX)/etc/admserv/conf.d/monitorix-admserv.conf
+	mkdir -p $(PREFIX)/etc/awffull
+	install -m 0644 ./etc/awffull/apache.conf $(PREFIX)/etc/awffull/apache.conf
+	if [ -d $(PREFIX)/DEBIAN ]; then \
+		install -m 0755 debian/postinst $(PREFIX)/DEBIAN/postinst; \
+	fi
+
+clean:
+	@true

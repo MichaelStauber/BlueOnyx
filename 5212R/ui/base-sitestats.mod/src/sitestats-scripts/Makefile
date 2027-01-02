@@ -36,3 +36,6 @@ install:
 	mkdir -p $(PREFIX)/usr/sausalito/swatch/bin
 	@$(INSTALL_BIN) am_goaccess.pl $(PREFIX)/usr/sausalito/swatch/bin/am_goaccess.pl
 	@$(INSTALL_BIN) am_monitorix.pl $(PREFIX)/usr/sausalito/swatch/bin/am_monitorix.pl
+
+clean:
+	@true

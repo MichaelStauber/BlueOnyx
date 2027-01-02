@@ -1,9 +1,5 @@
-%define uname sendmailanalyzer
-%define webdir %{_localstatedir}/www/%{uname}
-%define rundir %{_localstatedir}/run
-%define _unpackaged_files_terminate_build 0
 
-Name: %{uname}
+Name: sendmailanalyzer
 Epoch: 0
 Version: 9.0
 Release: 10%{?dist}
@@ -12,48 +8,49 @@ Summary: Sendmail/Postfix log analyser with graphical reports, modified for Blue
 Group: System Environment/Daemons
 License: GPLv3+
 URL: http://sareport.darold.net/
-Source0: %{name}-%{version}.tar.gz
+Source0: sendmailanalyzer-%{version}.tar.gz
 BuildArch: noarch
-BuildRoot: %(mktemp -ud %{_tmppath}/%{name}-%{version}-%{release}-XXXXXX)
+BuildRoot: %(mktemp -ud %{_tmppath}/sendmailanalyzer-%{version}-%{release}-XXXXXX)
 
 Requires: libpng
 Requires: gd
 Requires: httpd
-Requires: perl(:MODULE_COMPAT_%(eval "`%{__perl} -V:version`"; echo $version))
+Requires: perl(:MODULE_COMPAT_%(eval "`perl -V:version`"; echo $version))
 #Requires: vixie-cron
 Requires: perl-JSON
 
 %description
-%{uname} continuously read your mail log file to generate
+sendmailanalyzer continuously read your mail log file to generate
 periodical HTML and graph reports. All reports are shown throught
 a CGI web interface. It reports all you ever wanted to know about
 email trafic on your network. You can also use it in ISP environment
 with per domain report.
 
 %prep
-%setup -q -n %{uname}-%{version}
+%setup -q -n sendmailanalyzer-%{version}
 
+%build
 # create default crontab entry
-%{__cat} > %{uname}.cron << _EOF1_
+cat > sendmailanalyzer.cron << _EOF1_
 # Sendmail log reporting daily cache
-0 1 * * *     root  %{_bindir}/sa_cache > /dev/null 2>&1
+0 1 * * *     root  /usr/bin/sa_cache > /dev/null 2>&1
 # Daemon restart after maillog logrotate (cron jobs at 4:04 every day)
 # Feel free to replace this line by an entry in /etc/logrotate.d/syslog
-4 4 * * *     root  /etc/rc.d/init.d/sendmailanalyzer restart > /dev/null 2>&1
+4 4 * * *     root  /usr/bin/systemctl restart sendmailanalyzer.service > /dev/null 2>&1
 # On huge MTA you may want to have five minutes caching
-*/5 * * * *   root  %{_bindir}/sa_cache -a > /dev/null 2>&1
+*/5 * * * *   root  /usr/bin/sa_cache -a > /dev/null 2>&1
 
 _EOF1_
 
 # create default httpd configuration
-%{__cat} > httpd-%{uname}.conf << _EOF2_
+cat > httpd-sendmailanalyzer.conf << _EOF2_
 #
-# By default %{uname} statistics are only accessible via the BlueOnyx 520XR GUI.
+# By default sendmailanalyzer statistics are only accessible via the BlueOnyx 520XR GUI.
 # That is the reason the below config is entirely commented out. DO NOT CHANGE THAT!
 # 
-#Alias /sareport %{webdir}
+#Alias /sareport /var/www/sendmailanalyzer
 #
-#<Directory %{webdir}>
+#<Directory /var/www/sendmailanalyzer>
 #    Options ExecCGI
 #    AddHandler cgi-script .cgi
 #    DirectoryIndex sa_report.cgi
@@ -67,83 +64,72 @@ _EOF1_
 
 _EOF2_
 
-%build
 # Make Perl and SendmailAnalyzer distrib files
-%{__perl} Makefile.PL \
+perl Makefile.PL \
     INSTALLDIRS=vendor \
     QUIET=1 \
     LOGFILE=/var/log/maillog \
-    BINDIR=%{_bindir} \
-    CONFDIR=%{_sysconfdir} \
-    PIDDIR=%{rundir} \
+    BINDIR=/usr/bin \
+    CONFDIR=/etc \
+    PIDDIR=/var/run \
     BASEDIR=/home/.sendmailanalyzer \
-    HTMLDIR=%{webdir} \
-    MANDIR=%{_mandir}/man3 \
-    DOCDIR=%{_docdir}/%{uname}-%{version} \
+    HTMLDIR=/var/www/sendmailanalyzer \
+    MANDIR=/usr/share/man/man3 \
+    DOCDIR=/usr/share/doc/sendmailanalyzer-9.0 \
     DESTDIR=%{buildroot} < /dev/null
-%{__make}
+make
 
 %install
-%{__rm} -rf %{buildroot}
+rm -rf %{buildroot}
 # set up path structure
-%{__install} -d -m 0755 %{buildroot}/%{_bindir}
-%{__install} -d -m 0755 %{buildroot}/%{_sysconfdir}
-%{__install} -d -m 0755 %{buildroot}/%{_localstatedir}/lib/%{uname}
-%{__install} -d -m 0755 %{buildroot}/home/.sendmailanalyzer
-%{__install} -d -m 0755 %{buildroot}/%{_localstatedir}/run
-%{__install} -d -m 0755 %{buildroot}/%{webdir}
-%{__install} -d -m 0755 %{buildroot}/%{webdir}/lang
-%{__install} -d -m 0755 %{buildroot}/usr/lib/systemd/system
+install -d -m 0755 %{buildroot}/usr/bin
+install -d -m 0755 %{buildroot}/etc
+install -d -m 0755 %{buildroot}/var/lib/sendmailanalyzer
+install -d -m 0755 %{buildroot}/home/.sendmailanalyzer
+install -d -m 0755 %{buildroot}/var/run
+install -d -m 0755 %{buildroot}/var/www/sendmailanalyzer
+install -d -m 0755 %{buildroot}/var/www/sendmailanalyzer/lang
+install -d -m 0755 %{buildroot}/usr/lib/systemd/system
 
 # Make distrib files
-%{__make} install \
+make install \
     DESTDIR=%{buildroot}
 
 # Remove empty perl directory
-%{__rm} -rf %{buildroot}/usr/lib
+rm -rf %{buildroot}/usr/lib
 
 # Remove unnecessary Perl build artifacts
-%{__rm} -f %{buildroot}/usr/lib64/perl5/perllocal.pod
-%{__rm} -rf %{buildroot}/usr/lib64/perl5/vendor_perl/auto/sendmailanalyzer
+rm -f %{buildroot}/usr/lib64/perl5/perllocal.pod
+rm -rf %{buildroot}/usr/lib64/perl5/vendor_perl/auto/sendmailanalyzer
 
-%{__install} -D -m 0644 %{uname}.cron \
-    %{buildroot}/%{_sysconfdir}/cron.d/%{uname}
-%{__install} -D -m 0644 doc/%{uname}.3 \
-    %{buildroot}/%{_mandir}/man3/%{uname}.3
-%{__install} -D -m 0644 doc/sa_cache.3 \
-    %{buildroot}/%{_mandir}/man3/sa_cache.3
-%{__install} -D -m 0644 salogo.png \
-    %{buildroot}/%{webdir}/salogo.png
-%{__install} -D -m 0644 flotr2.js \
-    %{buildroot}/%{webdir}/flotr2.js
-%{__install} -Dpm 0755 start_scripts/sendmailanalyzer %{buildroot}%{_sysconfdir}/rc.d/init.d/sendmailanalyzer
-%{__install} -Dpm 0644 start_scripts/sendmailanalyzer.service %{buildroot}/usr/lib/systemd/system/sendmailanalyzer.service
-%{__install} -Dpm 0755 sa_to_php.pl %{buildroot}/%{_localstatedir}/lib/%{uname}/sa_to_php.pl
-%{__install} -Dpm 0755 sa_to_php.pl %{buildroot}/home/.sendmailanalyzer/sa_to_php.pl
-%{__install} -D -m 0644 sa_to_php.xml %{buildroot}/%{_sysconfdir}/ccewrap.d/sa_to_php.xml
+install -D -m 0644 sendmailanalyzer.cron \
+    %{buildroot}/etc/cron.d/sendmailanalyzer
+install -D -m 0644 doc/sendmailanalyzer.3 \
+    %{buildroot}/usr/share/man/man3/sendmailanalyzer.3
+install -D -m 0644 doc/sa_cache.3 \
+    %{buildroot}/usr/share/man/man3/sa_cache.3
+install -D -m 0644 salogo.png \
+    %{buildroot}/var/www/sendmailanalyzer/salogo.png
+install -D -m 0644 flotr2.js \
+    %{buildroot}/var/www/sendmailanalyzer/flotr2.js
+install -Dpm 0644 start_scripts/sendmailanalyzer.service %{buildroot}/usr/lib/systemd/system/sendmailanalyzer.service
+install -Dpm 0755 sa_to_php.pl %{buildroot}/var/lib/sendmailanalyzer/sa_to_php.pl
+install -Dpm 0755 sa_to_php.pl %{buildroot}/home/.sendmailanalyzer/sa_to_php.pl
+install -D -m 0644 sa_to_php.xml %{buildroot}/etc/ccewrap.d/sa_to_php.xml
 
 %clean
-%{__rm} -rf %{buildroot}
+rm -rf %{buildroot}
 
 %post
 if [ $1 -eq 1 ]; then
-    if [ -f /usr/bin/systemctl ];then
-	/usr/bin/systemctl daemon-reload &>/dev/null || :
-	/usr/bin/systemctl enable sendmailanalyzer.service &>/dev/null || :
-	/usr/bin/systemctl restart sendmailanalyzer.service  &>/dev/null || :
-    else
-	/sbin/chkconfig --add sendmailanalyzer
-	/sbin/service sendmailanalyzer restart &>/dev/null || :
-    fi
+    /usr/bin/systemctl daemon-reload &>/dev/null || :
+    /usr/bin/systemctl enable sendmailanalyzer.service &>/dev/null || :
+    /usr/bin/systemctl restart sendmailanalyzer.service &>/dev/null || :
 fi
 
 if [ $1 -eq 2 ]; then
-	if [ -f /usr/bin/systemctl ];then
-		/usr/bin/systemctl daemon-reload &>/dev/null || :
-		/usr/bin/systemctl restart sendmailanalyzer.service  &>/dev/null || :
-	else
-		/sbin/service sendmailanalyzer restart &>/dev/null || :
-	fi
+    /usr/bin/systemctl daemon-reload &>/dev/null || :
+    /usr/bin/systemctl restart sendmailanalyzer.service &>/dev/null || :
 fi
 
 %pre
@@ -156,46 +142,40 @@ fi
 
 %preun
 if [ $1 -eq 0 ]; then
-    if [ -f /usr/bin/systemctl ];then
-        /usr/bin/systemctl stop sendmailanalyzer.service  &>/dev/null || :
-        /usr/bin/systemctl disable sendmailanalyzer.service &>/dev/null || :
-        /usr/bin/systemctl daemon-reload &>/dev/null || :
-    else
-        /sbin/service sendmailanalyzer stop &>/dev/null || :
-        /sbin/chkconfig --del sendmailanalyzer
-    fi
+    /usr/bin/systemctl stop sendmailanalyzer.service &>/dev/null || :
+    /usr/bin/systemctl disable sendmailanalyzer.service &>/dev/null || :
+    /usr/bin/systemctl daemon-reload &>/dev/null || :
 fi
 
 %files
 %defattr(0644,root,root,0755)
-%doc %{_docdir}/%{name}-%{version}/ChangeLog
-%doc %{_docdir}/%{name}-%{version}/INSTALL
-%doc %{_docdir}/%{name}-%{version}/README
-%doc %{_docdir}/%{name}-%{version}/sendmailanalyzer.conf.sample
-%attr(0755,root,root) %{_bindir}/%{uname}
-%attr(0755,root,root) %{_bindir}/sa_cache
-%attr(0644,root,root) %{_mandir}/man3/%{uname}.3.gz
-%attr(0644,root,root) %{_mandir}/man3/sa_cache.3.gz
-%attr(0644,root,root) %{webdir}/salogo.png
-%attr(0755,root,root) %{webdir}/sa_report.cgi
-%attr(0644,root,root) %{webdir}/flotr2.js
-%attr(0644,root,root) %{webdir}/lang/ERROR_CODE
-%attr(0644,root,root) %{webdir}/lang/en_US
-%attr(0644,root,root) %{webdir}/lang/fr_FR
-%attr(0644,root,root) %{webdir}/lang/sp_SP
-%attr(0644,root,root) %{webdir}/lang/bg_BG
-%attr(0644,root,root) %{webdir}/lang/de_DE
-%attr(0644,root,root) %{webdir}/lang/pt_BR
-%attr(0755,root,root) %{_sysconfdir}/rc.d/init.d/sendmailanalyzer
+%doc %{_docdir}/sendmailanalyzer-%{version}/ChangeLog
+%doc %{_docdir}/sendmailanalyzer-%{version}/INSTALL
+%doc %{_docdir}/sendmailanalyzer-%{version}/README
+%doc %{_docdir}/sendmailanalyzer-%{version}/sendmailanalyzer.conf.sample
+%attr(0755,root,root) /usr/bin/sendmailanalyzer
+%attr(0755,root,root) /usr/bin/sa_cache
+%attr(0644,root,root) /usr/share/man/man3/sendmailanalyzer.3.gz
+%attr(0644,root,root) /usr/share/man/man3/sa_cache.3.gz
+%attr(0644,root,root) /var/www/sendmailanalyzer/salogo.png
+%attr(0755,root,root) /var/www/sendmailanalyzer/sa_report.cgi
+%attr(0644,root,root) /var/www/sendmailanalyzer/flotr2.js
+%attr(0644,root,root) /var/www/sendmailanalyzer/lang/ERROR_CODE
+%attr(0644,root,root) /var/www/sendmailanalyzer/lang/en_US
+%attr(0644,root,root) /var/www/sendmailanalyzer/lang/fr_FR
+%attr(0644,root,root) /var/www/sendmailanalyzer/lang/sp_SP
+%attr(0644,root,root) /var/www/sendmailanalyzer/lang/bg_BG
+%attr(0644,root,root) /var/www/sendmailanalyzer/lang/de_DE
+%attr(0644,root,root) /var/www/sendmailanalyzer/lang/pt_BR
 %attr(0644,root,root) /usr/lib/systemd/system/sendmailanalyzer.service
-%config(noreplace) %{_sysconfdir}/%{uname}.conf
-%config(noreplace) %{_sysconfdir}/cron.d/%{uname}
+%config(noreplace) /etc/sendmailanalyzer.conf
+%config(noreplace) /etc/cron.d/sendmailanalyzer
 %dir /home/.sendmailanalyzer
-%dir %{_localstatedir}/run
-%dir %{webdir}
-%attr(0755,root,root) %{_localstatedir}/lib/%{uname}/sa_to_php.pl
+%dir /var/run
+%dir /var/www/sendmailanalyzer
+%attr(0755,root,root) /var/lib/sendmailanalyzer/sa_to_php.pl
 %attr(0755,root,root) /home/.sendmailanalyzer/sa_to_php.pl
-%config(noreplace) %{_sysconfdir}/ccewrap.d/sa_to_php.xml
+%config(noreplace) /etc/ccewrap.d/sa_to_php.xml
 %attr(0644,root,root) /usr/share/perl5/vendor_perl/sa_to_php.pl
 
 %changelog

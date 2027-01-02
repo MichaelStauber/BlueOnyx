@@ -87,7 +87,7 @@ class DownloadHandler extends BaseController {
 
         // Initiate the install:
         $package = $CI->cceClient->get($packageOID);
-        $CI->serverScriptHelper->fork("$installScript $packageOID", "root", $BX_SESSION['sessionId']);
+        $CI->serverScriptHelper->fork($installScript . " " . escapeshellarg($packageOID), "root", $BX_SESSION['sessionId']);
         $name = $package["vendor"] . ' ' . $package["name"] . ' ' . $package["version"];
 
         // CCE errors that might have happened during submit to CODB:

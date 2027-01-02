@@ -88,10 +88,32 @@ class DelCollection extends BaseController {
         }
 
         //
+        //-- Verify that the collection actually exists for this user:
+        //
+
+        $payload = '';
+        $collection_list = array();
+
+        $ret = $CI->serverScriptHelper->shell("/usr/sausalito/bin/radicale_list.pl " . escapeshellarg($BX_SESSION['loginName']), $payload, 'root', $BX_SESSION['sessionId']);
+
+        if ($ret == 0) {
+            $data = json_decode($payload, true);
+            if (is_array($data) && isset($data['props']) && is_array($data['props'])) {
+                $collection_list = array_keys($data['props']);
+            }
+        }
+
+        if (!in_array($collection_id, $collection_list)) {
+            $errors[] = ErrorMessage($i18n->get("[[base-organizer.ErrorDeletingCollection]]"));
+            $redirect_URL = "/organizer/personalOrganizer";
+            $BxPage->ReturnToThisPage($errors, $redirect_URL);
+        }
+
+        //
         //-- Delete collection:
         //
 
-        $ret = $CI->serverScriptHelper->shell("/usr/sausalito/bin/radicale_delete.pl " . $BX_SESSION['loginName'] . ' ' . $collection_id , $result, 'root', $BX_SESSION['sessionId']);
+        $ret = $CI->serverScriptHelper->shell("/usr/sausalito/bin/radicale_delete.pl " . escapeshellarg($BX_SESSION['loginName']) . " " . escapeshellarg($collection_id), $result, 'root', $BX_SESSION['sessionId']);
         if ($ret != 0) {
             $errors[] = ErrorMessage($i18n->get("[[base-organizer.ErrorDeletingCollection]]"));
         }

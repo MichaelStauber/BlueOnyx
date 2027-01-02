@@ -316,11 +316,11 @@ class ServerScriptHelper {
     // param: filename: The filename of the file to be opened
     // returns: the contents of the file
     function getFile($filename) {
-        $rv = $this->shell("/bin/ls -s --block-size=1 $filename", $ls);
+        $rv = $this->shell("/bin/ls -s --block-size=1 " . escapeshellarg($filename), $ls);
         if (!$rv) {
             preg_match("/^([0-9]+)[[:space:]]/", $ls, $regs);
             $size = $regs[1];
-            $fh = $this->popen("/bin/cat $filename");
+            $fh = $this->popen("/bin/cat " . escapeshellarg($filename));
             // Removed by: Brian Smith
             // Reason    : would not load past 4096 bytes
             // $ret = fread($fh, $size);  
@@ -344,7 +344,7 @@ class ServerScriptHelper {
     // param: data: data to be written to the file
     // TODO: This needs error checking
     function putFile($filename, $data) {
-        $fh = $this->popen("/usr/sausalito/sbin/writeFile.pl $filename", "w");
+        $fh = $this->popen("/usr/sausalito/sbin/writeFile.pl " . escapeshellarg($filename), "w");
         fwrite($fh, $data);
         pclose($fh);
     }

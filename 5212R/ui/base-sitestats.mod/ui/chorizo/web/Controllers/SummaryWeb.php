@@ -76,6 +76,16 @@ class SummaryWeb extends BaseController {
             $group = $get_form_data['group'];
         }
 
+        // The group must be 'server' or a Vsite that actually exists:
+        if ($group !== 'server') {
+            $vsite_check = $CI->cceClient->getObject('Vsite', array('name' => $group));
+            if (!is_array($vsite_check) || empty($vsite_check['name']) || ($vsite_check['name'] !== $group)) {
+                $CI->cceClient->bye();
+                $CI->serverScriptHelper->destructor();
+                Log403Error("/gui/Forbidden403");
+            }
+        }
+
         //
         // Access Rules:
         //
@@ -216,7 +226,7 @@ class SummaryWeb extends BaseController {
         $output = '';
         $failed_to_fetch = '0';
         $stats_dir_array = array();
-        $ret = $CI->serverScriptHelper->shell("/usr/sausalito/sbin/get_web_stats.pl --group $group", $output, 'root', $BX_SESSION['sessionId']);
+        $ret = $CI->serverScriptHelper->shell("/usr/sausalito/sbin/get_web_stats.pl --group " . escapeshellarg($group), $output, 'root', $BX_SESSION['sessionId']);
         if ($ret != 0) {
             // File not present.
             $failed_to_fetch = '1';

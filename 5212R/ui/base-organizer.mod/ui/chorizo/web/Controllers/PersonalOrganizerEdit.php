@@ -87,7 +87,7 @@ class PersonalOrganizerEdit extends BaseController {
         $calendars = [];
         $addressbooks = [];
 
-        $ret = $CI->serverScriptHelper->shell("/usr/sausalito/bin/radicale_list.pl " . $BX_SESSION['loginName'], $payload, 'root', $BX_SESSION['sessionId']);
+        $ret = $CI->serverScriptHelper->shell("/usr/sausalito/bin/radicale_list.pl " . escapeshellarg($BX_SESSION['loginName']), $payload, 'root', $BX_SESSION['sessionId']);
 
         if ($ret == 0) {
             // Decode the returned JSON data into an associative array:
@@ -234,7 +234,12 @@ class PersonalOrganizerEdit extends BaseController {
                     $addressbook_json_out = preg_replace('/":"(.*?)"/', '": "$1"', $addressbook_json_out);
 
                     // Update .Radicale.props file of this collection:
-                    $ret = $CI->serverScriptHelper->shell("/usr/sausalito/bin/radicale_update.pl " . $BX_SESSION['loginName'] . " $collection_id '$addressbook_json_out'" , $payload, 'root', $BX_SESSION['sessionId']);
+                    // The collection ID must be one of the addressbooks radicale_list.pl returned:
+                    if (!in_array($collection_id, array_keys($addressbooks))) {
+                        $errors[] = ErrorMessage($i18n->get("[[base-organizer.ErrorUpdatingCollection]]"));
+                        $BxPage->ReturnToThisPage($errors);
+                    }
+                    $ret = $CI->serverScriptHelper->shell("/usr/sausalito/bin/radicale_update.pl " . escapeshellarg($BX_SESSION['loginName']) . " " . escapeshellarg($collection_id) . " " . escapeshellarg($addressbook_json_out), $payload, 'root', $BX_SESSION['sessionId']);
                     if ($ret == 0) {
                         $BxPage->ReturnToThisPage($errors, "/organizer/personalOrganizer");
                     }
@@ -278,7 +283,12 @@ class PersonalOrganizerEdit extends BaseController {
                         $calendar_json_out = preg_replace('/":"(.*?)"/', '": "$1"', $calendar_json_out);
 
                         // Update .Radicale.props file of this collection:
-                        $ret = $CI->serverScriptHelper->shell("/usr/sausalito/bin/radicale_update.pl " . $BX_SESSION['loginName'] . " $collection_id '$calendar_json_out'" , $payload, 'root', $BX_SESSION['sessionId']);
+                        // The collection ID must be one of the calendars radicale_list.pl returned:
+                        if (!in_array($collection_id, array_keys($calendars))) {
+                            $errors[] = ErrorMessage($i18n->get("[[base-organizer.ErrorUpdatingCollection]]"));
+                            $BxPage->ReturnToThisPage($errors);
+                        }
+                        $ret = $CI->serverScriptHelper->shell("/usr/sausalito/bin/radicale_update.pl " . escapeshellarg($BX_SESSION['loginName']) . " " . escapeshellarg($collection_id) . " " . escapeshellarg($calendar_json_out), $payload, 'root', $BX_SESSION['sessionId']);
                         if ($ret == 0) {
                             $BxPage->ReturnToThisPage($errors, "/organizer/personalOrganizer");
                         }

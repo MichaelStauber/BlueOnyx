@@ -7,7 +7,7 @@ VENDORNAME='Team BlueOnyx'
 SERVICE=organizer
 
 VERSION=1.1.0
-RELEASE=9
+RELEASE=10
 # add a buildarch if desired
 BUILDARCH=noarch
 

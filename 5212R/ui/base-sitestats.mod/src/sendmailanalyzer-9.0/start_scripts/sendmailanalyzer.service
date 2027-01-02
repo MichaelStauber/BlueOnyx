@@ -1,0 +1,12 @@
+[Unit]
+Description=SendmailAnalyzer - A Sendmail/Postfix log analyzer
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/sendmailanalyzer -f
+ExecStop=/usr/bin/kill -TERM sendmailanalyzer
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
+Alias=sendmailanalyzer.service

@@ -7,7 +7,7 @@ VENDORNAME='Project BlueOnyx'
 SERVICE=disk
 
 VERSION=3.4.1
-RELEASE=10
+RELEASE=11
 
 # add a buildarch if desired
 BUILDARCH=noarch

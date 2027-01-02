@@ -1,0 +1,11 @@
+<!-- Copyright 2015 Team BlueOnyx. All rights reserved. -->
+<program name="/var/lib/sendmailanalyzer/sa_to_php.pl">
+	<capability requires="adminUser" user="root"/>
+	<capability requires="siteAdmin" user="root"/>
+	<capability requires="manageSite" user="root"/>
+</program>
+<program name="/home/.sendmailanalyzer/sa_to_php.pl">
+	<capability requires="adminUser" user="root"/>
+	<capability requires="siteAdmin" user="root"/>
+	<capability requires="manageSite" user="root"/>
+</program>

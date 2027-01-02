@@ -110,11 +110,33 @@ class Babackup extends BaseController {
         }
 
         //
+        //-- Verify that the collection actually exists for this user:
+        //
+
+        $payload = '';
+        $collection_list = array();
+
+        $ret = $CI->serverScriptHelper->shell("/usr/sausalito/bin/radicale_list.pl " . escapeshellarg($BX_SESSION['loginName']), $payload, 'root', $BX_SESSION['sessionId']);
+
+        if ($ret == 0) {
+            $data = json_decode($payload, true);
+            if (is_array($data) && isset($data['props']) && is_array($data['props'])) {
+                $collection_list = array_keys($data['props']);
+            }
+        }
+
+        if (!in_array($db_name, $collection_list)) {
+            $errors[] = ErrorMessage($i18n->get("[[base-organizer.ErrorRestoringBackup]]"));
+            $redirect_URL = "/organizer/personalOrganizer";
+            $BxPage->ReturnToThisPage($errors, $redirect_URL);
+        }
+
+        //
         //-- Do Restore:
         //
 
         if ($action == 'load') {
-            $ret = $CI->serverScriptHelper->shell("/usr/sausalito/bin/radicale_backup.pl " . $BX_SESSION['loginName'] . ' restore ' . $db_name , $result, 'root', $BX_SESSION['sessionId']);
+            $ret = $CI->serverScriptHelper->shell("/usr/sausalito/bin/radicale_backup.pl " . escapeshellarg($BX_SESSION['loginName']) . " restore " . escapeshellarg($db_name), $result, 'root', $BX_SESSION['sessionId']);
             if ($ret != 0) {
                 $errors[] = ErrorMessage($i18n->get("[[base-organizer.ErrorRestoringBackup]]"));
             }
@@ -128,7 +150,7 @@ class Babackup extends BaseController {
         //
 
         if ($action == 'back') {
-            $ret = $CI->serverScriptHelper->shell("/usr/sausalito/bin/radicale_backup.pl " . $BX_SESSION['loginName'] . ' backup ' . $db_name , $result, 'root', $BX_SESSION['sessionId']);
+            $ret = $CI->serverScriptHelper->shell("/usr/sausalito/bin/radicale_backup.pl " . escapeshellarg($BX_SESSION['loginName']) . " backup " . escapeshellarg($db_name), $result, 'root', $BX_SESSION['sessionId']);
             if ($ret != 0) {
                 $errors[] = ErrorMessage($i18n->get("[[base-organizer.ErrorCreatingBackup]]"));
             }

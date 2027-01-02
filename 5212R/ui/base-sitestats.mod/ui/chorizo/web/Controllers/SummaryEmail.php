@@ -511,6 +511,13 @@ class SummaryEmail extends BaseController {
         // 3.) Checks if the user is Reseller of the given Group/Vsite
         // 4.) Checks if the iser is siteAdmin of the given Group/Vsite
         // Returns Forbidden403 if *none* of that is the case.
+        if (!$CI->serverScriptHelper->getGroupAdmin($group)) {
+            // Nice people say goodbye, or CCEd waits forever:
+            $CI->cceClient->bye();
+            $CI->serverScriptHelper->destructor();
+            Log403Error("/gui/Forbidden403#3");
+        }
+
         if ((!$CI->getAllowed('adminUser')) && 
             (!$CI->getAllowed('siteAdmin')) && 
             (!$CI->getAllowed('manageSite')) && 
@@ -626,25 +633,25 @@ class SummaryEmail extends BaseController {
         }
         else {
             // No date realated POST data, so get date from URL string:
-            if (isset($get_form_data['hour'])) {
+            if ((isset($get_form_data['hour'])) && (ctype_digit((string)$get_form_data['hour']))) {
                 $this->setHour($get_form_data['hour']);
             }
             else {
                 $this->setHour(date("H"));
             }
-            if (isset($get_form_data['day'])) {
+            if ((isset($get_form_data['day'])) && (ctype_digit((string)$get_form_data['day']))) {
                 $this->setDay($get_form_data['day']);
             }
             else {
                 $this->setDay(date("d"));
             }
-            if (isset($get_form_data['month'])) {
+            if ((isset($get_form_data['month'])) && (ctype_digit((string)$get_form_data['month']))) {
                 $this->setMonth($get_form_data['month']);
             }
             else {
                 $this->setMonth(date("m"));
             }
-            if (isset($get_form_data['year'])) {
+            if ((isset($get_form_data['year'])) && (ctype_digit((string)$get_form_data['year']))) {
                 $this->setYear($get_form_data['year']);
             }
             else {
@@ -1337,27 +1344,27 @@ class SummaryEmail extends BaseController {
         //  $this->getHour()        = current hour  (optional)
         //  $domain                 = Domain name (all in upper case!) for a Vsite
 
-        $sa_params = "--host " . $hn;
+        $sa_params = "--host " . escapeshellarg($hn);
         //sol --year=2014 --month=05 --day=22 --domain=SOLARSPEED.NET
 
         if ($period == "year") {
-            $sa_params .= " --year=" . $this->getYear();
+            $sa_params .= " --year=" . escapeshellarg($this->getYear());
         }
         elseif ($period == "week") {
-            $sa_params .= " --year=" . $this->getYear() . " --week=" . $this->getWeek();
+            $sa_params .= " --year=" . escapeshellarg($this->getYear()) . " --week=" . escapeshellarg($this->getWeek());
         }
         elseif ($period == "month") {
-            $sa_params .= " --year=" . $this->getYear() . " --month=" . $this->getMonth();
+            $sa_params .= " --year=" . escapeshellarg($this->getYear()) . " --month=" . escapeshellarg($this->getMonth());
         }
         elseif ($period == "day") {
-            $sa_params .= " --year=" . $this->getYear() . " --month=" . $this->getMonth() . " --day=" . $this->getDay();
+            $sa_params .= " --year=" . escapeshellarg($this->getYear()) . " --month=" . escapeshellarg($this->getMonth()) . " --day=" . escapeshellarg($this->getDay());
         }
         elseif ($period == "hour") {
-            $sa_params .= " --year=" . $this->getYear() . " --month=" . $this->getMonth() . " --day=" . $this->getDay() . " --hour=" . $this->getHour();
+            $sa_params .= " --year=" . escapeshellarg($this->getYear()) . " --month=" . escapeshellarg($this->getMonth()) . " --day=" . escapeshellarg($this->getDay()) . " --hour=" . escapeshellarg($this->getHour());
         }
         else {
             // Default to day:
-            $sa_params .= " --year=" . $this->getYear() . " --month=" . $this->getMonth() . " --day=" . $this->getDay();
+            $sa_params .= " --year=" . escapeshellarg($this->getYear()) . " --month=" . escapeshellarg($this->getMonth()) . " --day=" . escapeshellarg($this->getDay());
         }
 
         $Global_Default = $this->i18n->get("[[base-mailsitestats.global_cat_messaging]]");
@@ -1385,7 +1392,7 @@ class SummaryEmail extends BaseController {
         if (($group != 'server') && (isset($domain))) {
             // Individual domain:
             $domain = strtoupper($domain);
-            $sa_params .= ' --domain=' . $domain;
+            $sa_params .= ' --domain=' . escapeshellarg($domain);
             $output = '';
             $ret = $CI->serverScriptHelper->shell("/var/lib/sendmailanalyzer/sa_to_php.pl $sa_params", $output, 'root', $BX_SESSION['sessionId']);
             if (!empty($output)) {

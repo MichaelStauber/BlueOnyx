@@ -99,7 +99,7 @@ class UninstallHandler extends BaseController {
         $CI->cceClient->setObject("System", array("uiCMD" => "", "message" => "", "progress" => 0), "SWUpdate");
 
         // Initiate the uninstall:
-        $CI->serverScriptHelper->fork("$uninstallScript $packageOID", 'root', $BX_SESSION['sessionId']);
+        $CI->serverScriptHelper->fork($uninstallScript . " " . escapeshellarg($packageOID), 'root', $BX_SESSION['sessionId']);
 
         //
         //-- Return home:

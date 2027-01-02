@@ -1,0 +1,10 @@
+SendmailAnalyzer (Perl Sendmail log analyser) continuously read your maillog
+file to generate periodical HTML and graph reports. All reports are shown
+throught a CGI web interface.
+
+It reports all you ever wanted to know about email trafic on your network.
+You can also use it in ISP environment with per domain report.
+
+After installing the package you must follow the instructions displayed at
+the end.
+

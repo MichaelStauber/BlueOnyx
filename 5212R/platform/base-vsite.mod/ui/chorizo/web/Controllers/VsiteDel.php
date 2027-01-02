@@ -119,7 +119,7 @@ class VsiteDel extends BaseController {
             //fopen("http://localhost:444/status.php?statusId=remove$delSite&title=[[base-vsite.deletingSite]]&message=[[base-vsite.removingUsers]]&progress=0", "r");
 
             // Command to execute:
-            $cmd = "/usr/sausalito/sbin/vsite_destroy.pl $delSite \"/vsite/vsiteList\"";
+            $cmd = "/usr/sausalito/sbin/vsite_destroy.pl " . escapeshellarg($delSite) . " \"/vsite/vsiteList\"";
 
             // Do the dirty deeds:
             $CI->serverScriptHelper->fork($cmd, "root", $CI->BX_SESSION['sessionId']);

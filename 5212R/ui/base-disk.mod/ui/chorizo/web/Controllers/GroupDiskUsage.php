@@ -341,7 +341,7 @@ class GroupDiskUsage extends BaseController {
         $site = $group;
         $order = ($user_list->getSortOrder() == 'descending') ? '--descending' : '--ascending';
 
-        $cmd = "/usr/sausalito/sbin/get_quotas.pl --sort=$sorttype --site=$group $order";
+        $cmd = "/usr/sausalito/sbin/get_quotas.pl --sort=$sorttype --site=" . escapeshellarg($group) . " $order";
         $handle = $CI->serverScriptHelper->popen($cmd, "r", "root");
 
         $users = array();
